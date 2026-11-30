@@ -7,7 +7,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message
+from aiogram.types import BotCommand, MenuButtonCommands, Message
 from dotenv import load_dotenv
 from duration import parse_duration
 
@@ -31,6 +31,12 @@ def load_lessons():
     return lessons
 
 
+def load_user_lessons(user_id):
+    lessons = load_lessons()
+
+    return [lesson for lesson in lessons if lesson.get("user_id") == user_id]
+
+
 def save_lessons(lessons):
     with open(LESSONS_FILE, "w", encoding="utf-8") as file:
         json.dump(
@@ -41,12 +47,30 @@ def save_lessons(lessons):
         )
 
 
+def find_overlapping_lessons(user_id, data):
+    new_start = datetime.fromisoformat(f"{data['date']}T{data['time']}")
+    new_end = new_start + timedelta(minutes=data["duration"])
+
+    lessons = load_user_lessons(user_id)
+    overlapping = []
+
+    for lesson in lessons:
+        lesson_start = datetime.fromisoformat(f"{lesson['date']}T{lesson['time']}")
+        lesson_end = lesson_start + timedelta(minutes=lesson["duration"])
+
+        if new_start < lesson_end and lesson_start < new_end:
+            overlapping.append(lesson)
+
+    return overlapping
+
+
 class AddLesson(StatesGroup):
     student = State()
     subject = State()
     date = State()
     time = State()
     duration = State()
+    confirm_overlap = State()
 
 
 class ViewSchedule(StatesGroup):
@@ -170,12 +194,53 @@ async def time_handler(message: Message, state: FSMContext):
         "Введите продолжительность занятия, " "например 60 минут или 1,5 часа:"
     )
 
+async def finish_add_lesson(message: Message, state: FSMContext):
+    data = await state.get_data()
+    lessons = load_lessons()
 
+    lesson_id = max(
+        (
+            lesson["id"]
+            for lesson in lessons
+            if lesson.get("user_id") == message.from_user.id
+        ),
+        default=0,
+    ) + 1
+
+    lesson = {
+        "id": lesson_id,
+        "user_id": message.from_user.id,
+        "student": data["student"],
+        "subject": data["subject"],
+        "date": data["date"],
+        "time": data["time"],
+        "duration": data["duration"],
+    }
+
+    lessons.append(lesson)
+    save_lessons(lessons)
+
+    lesson_date = datetime.fromisoformat(
+        data["date"]
+    ).strftime("%d.%m.%Y")
+
+    await message.answer(
+        f"Занятие № {lesson_id} сохранено:\n"
+        f"Ученик: {data['student']}\n"
+        f"Предмет: {data['subject']}\n"
+        f"Дата: {lesson_date}\n"
+        f"Время: {data['time']}\n"
+        f"Продолжительность: {data['duration']} мин."
+    )
+
+    await state.clear()
+    
 @dp.message(AddLesson.duration)
 async def duration_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer(
-            "Введите продолжительность текстом, " "например 60 минут или 1,5 часа:"
+            "Введите продолжительность текстом, "
+            "например 60 минут или 1,5 часа:"
         )
         return
 
@@ -191,41 +256,61 @@ async def duration_handler(message: Message, state: FSMContext):
 
     await state.update_data(duration=minutes)
     data = await state.get_data()
-    lessons = load_lessons()
 
-    lesson_id = (
-        max(
-            (lesson["id"] for lesson in lessons),
-            default=0,
+    overlapping = find_overlapping_lessons(
+        message.from_user.id,
+        data,
+    )
+
+    if overlapping:
+        await state.set_state(AddLesson.confirm_overlap)
+
+        await message.answer(
+            "Новое занятие пересекается с уже сохранёнными:"
         )
-        + 1
-    )
 
-    lesson = {
-        "id": lesson_id,
-        "student": data["student"],
-        "subject": data["subject"],
-        "date": data["date"],
-        "time": data["time"],
-        "duration": data["duration"],
-    }
+        for lesson in overlapping:
+            display_date = datetime.fromisoformat(
+                lesson["date"]
+            ).strftime("%d.%m.%Y")
 
-    lessons.append(lesson)
-    save_lessons(lessons)
+            await message.answer(
+                f"№ {lesson['id']} · {display_date} · {lesson['time']}\n"
+                f"Ученик: {lesson['student']}\n"
+                f"Предмет: {lesson['subject']}\n"
+                f"Продолжительность: {lesson['duration']} мин."
+            )
 
-    lesson_date = datetime.fromisoformat(data["date"]).strftime("%d.%m.%Y")
+        await message.answer(
+            "Всё равно добавить новое занятие? "
+            "Ответьте «Да» или «Нет»."
+        )
+        return
 
-    await message.answer(
-        f"Занятие № {lesson_id} сохранено:\n"
-        f"Ученик: {data['student']}\n"
-        f"Предмет: {data['subject']}\n"
-        f"Дата: {lesson_date}\n"
-        f"Время: {data['time']}\n"
-        f"Продолжительность: {data['duration']} мин.\n\n"
-    )
+    await finish_add_lesson(message, state)
 
-    await state.clear()
+@dp.message(AddLesson.confirm_overlap)
+async def confirm_overlap_handler(message: Message, state: FSMContext):
+    if not message.text:
+        await message.answer("Ответьте текстом: «Да» или «Нет».")
+        return
 
+    answer = message.text.strip().lower()
+
+    if answer == "да":
+        await finish_add_lesson(message, state)
+
+    elif answer == "нет":
+        await state.set_state(AddLesson.date)
+        await message.answer(
+            "Занятие не сохранено. Выберем другое время.\n"
+            "Введите дату в формате ДД.ММ.ГГГГ:"
+        )
+
+    else:
+        await message.answer(
+            "Не удалось распознать ответ. Напишите «Да» или «Нет»."
+        )
 
 @dp.message(Command("day"))
 async def day_handler(message: Message, state: FSMContext):
@@ -257,7 +342,7 @@ async def schedule_date_handler(message: Message, state: FSMContext):
         )
         return
 
-    lessons = load_lessons()
+    lessons = load_user_lessons(message.from_user.id)
 
     day_lessons = [
         lesson for lesson in lessons if lesson["date"] == selected_date.isoformat()
@@ -280,7 +365,7 @@ async def schedule_date_handler(message: Message, state: FSMContext):
                 f"Продолжительность: {lesson['duration']} мин."
             )
 
-        data = await state.get_data()
+    data = await state.get_data()
     return_to_cancel = data.get("return_to_cancel", False)
 
     await state.clear()
@@ -305,7 +390,7 @@ async def week_handler(message: Message, state: FSMContext):
     today = datetime.now().date()
     end_date = today + timedelta(days=7)
 
-    lessons = load_lessons()
+    lessons = load_user_lessons(message.from_user.id)
 
     week_lessons = [
         lesson
@@ -359,7 +444,7 @@ async def all_lessons_handler(message: Message, state: FSMContext):
     else:
         await state.clear()
 
-    lessons = load_lessons()
+    lessons = load_user_lessons(message.from_user.id)
     lessons.sort(key=lambda lesson: (lesson["date"], lesson["time"]))
 
     if not lessons:
@@ -400,7 +485,12 @@ async def cancel_lesson_handler(message: Message, state: FSMContext):
     lessons = load_lessons()
 
     lesson_to_cancel = next(
-        (lesson for lesson in lessons if lesson["id"] == lesson_id),
+        (
+            lesson
+            for lesson in lessons
+            if lesson["id"] == lesson_id
+            and lesson.get("user_id") == message.from_user.id
+        ),
         None,
     )
 
@@ -426,6 +516,18 @@ async def main():
         return
 
     bot = Bot(token=token)
+    await bot.set_my_commands(
+        [
+            BotCommand(command="start", description="Описание бота и помощь"),
+            BotCommand(command="add", description="Добавить занятие"),
+            BotCommand(command="day", description="Расписание на выбранный день"),
+            BotCommand(command="week", description="Расписание на семь дней"),
+            BotCommand(command="all", description="Все сохранённые занятия"),
+            BotCommand(command="cancel", description="Отменить занятие"),
+        ]
+    )
+
+    await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
 
     print("Запускаем бота. Для остановки нажми Ctrl+C.")
     await dp.start_polling(bot)

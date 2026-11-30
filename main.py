@@ -53,6 +53,10 @@ class ViewSchedule(StatesGroup):
     date = State()
 
 
+class CancelLesson(StatesGroup):
+    lesson_id = State()
+
+
 @dp.message(CommandStart())
 async def start_handler(message: Message):
     await message.answer(
@@ -225,8 +229,13 @@ async def duration_handler(message: Message, state: FSMContext):
 
 @dp.message(Command("day"))
 async def day_handler(message: Message, state: FSMContext):
+    current_state = await state.get_state()
+    return_to_cancel = current_state == CancelLesson.lesson_id.state
+
     await state.clear()
+    await state.update_data(return_to_cancel=return_to_cancel)
     await state.set_state(ViewSchedule.date)
+
     await message.answer(
         "На какую дату показать расписание? " "Введите дату в формате ДД.ММ.ГГГГ:"
     )
@@ -271,12 +280,27 @@ async def schedule_date_handler(message: Message, state: FSMContext):
                 f"Продолжительность: {lesson['duration']} мин."
             )
 
+        data = await state.get_data()
+    return_to_cancel = data.get("return_to_cancel", False)
+
     await state.clear()
+
+    if return_to_cancel:
+        await state.set_state(CancelLesson.lesson_id)
+        await message.answer("Введите номер занятия, которое хотите отменить:")
 
 
 @dp.message(Command("week"))
 async def week_handler(message: Message, state: FSMContext):
-    await state.clear()
+    current_state = await state.get_state()
+
+    if current_state == CancelLesson.lesson_id.state:
+        await message.answer(
+            "После просмотра расписания отправьте номер "
+            "занятия, которое хотите отменить."
+        )
+    else:
+        await state.clear()
 
     today = datetime.now().date()
     end_date = today + timedelta(days=7)
@@ -311,6 +335,87 @@ async def week_handler(message: Message, state: FSMContext):
             f"Предмет: {lesson['subject']}\n"
             f"Продолжительность: {lesson['duration']} мин."
         )
+
+
+@dp.message(Command("cancel"))
+async def cancel_handler(message: Message, state: FSMContext):
+    await state.clear()
+    await state.set_state(CancelLesson.lesson_id)
+    await message.answer(
+        "Введите номер занятия, которое хотите отменить. "
+        "Номер можно посмотреть в расписании через /day, /week или /all."
+    )
+
+
+@dp.message(Command("all"))
+async def all_lessons_handler(message: Message, state: FSMContext):
+    current_state = await state.get_state()
+
+    if current_state == CancelLesson.lesson_id.state:
+        await message.answer(
+            "После просмотра расписания отправьте номер "
+            "занятия, которое хотите отменить."
+        )
+    else:
+        await state.clear()
+
+    lessons = load_lessons()
+    lessons.sort(key=lambda lesson: (lesson["date"], lesson["time"]))
+
+    if not lessons:
+        await message.answer("Сохранённых занятий пока нет.")
+        return
+
+    await message.answer("Все сохранённые занятия:")
+
+    for lesson in lessons:
+        display_date = datetime.fromisoformat(lesson["date"]).strftime("%d.%m.%Y")
+
+        await message.answer(
+            f"№ {lesson['id']} · {display_date} · {lesson['time']}\n"
+            f"Ученик: {lesson['student']}\n"
+            f"Предмет: {lesson['subject']}\n"
+            f"Продолжительность: {lesson['duration']} мин."
+        )
+
+
+@dp.message(CancelLesson.lesson_id)
+async def cancel_lesson_handler(message: Message, state: FSMContext):
+    if not message.text:
+        await message.answer("Введите номер занятия текстом:")
+        return
+
+    try:
+        lesson_id = int(message.text.strip())
+    except ValueError:
+        await message.answer(
+            "Номер должен быть целым положительным числом, например 3:"
+        )
+        return
+
+    if lesson_id <= 0:
+        await message.answer("Введите номер больше нуля:")
+        return
+
+    lessons = load_lessons()
+
+    lesson_to_cancel = next(
+        (lesson for lesson in lessons if lesson["id"] == lesson_id),
+        None,
+    )
+
+    if lesson_to_cancel is None:
+        await message.answer(
+            "Занятие с таким номером не найдено. "
+            "Проверьте номер и введите его ещё раз:"
+        )
+        return
+
+    lessons.remove(lesson_to_cancel)
+    save_lessons(lessons)
+
+    await state.clear()
+    await message.answer(f"Занятие № {lesson_id} отменено.")
 
 
 async def main():

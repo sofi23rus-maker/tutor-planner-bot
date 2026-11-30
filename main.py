@@ -1,7 +1,7 @@
 import json
 import asyncio
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command, CommandStart
@@ -272,6 +272,45 @@ async def schedule_date_handler(message: Message, state: FSMContext):
             )
 
     await state.clear()
+
+
+@dp.message(Command("week"))
+async def week_handler(message: Message, state: FSMContext):
+    await state.clear()
+
+    today = datetime.now().date()
+    end_date = today + timedelta(days=7)
+
+    lessons = load_lessons()
+
+    week_lessons = [
+        lesson
+        for lesson in lessons
+        if today.isoformat() <= lesson["date"] < end_date.isoformat()
+    ]
+
+    week_lessons.sort(key=lambda lesson: (lesson["date"], lesson["time"]))
+
+    last_day = end_date - timedelta(days=1)
+
+    if not week_lessons:
+        await message.answer("На ближайшие семь дней занятий нет.")
+        return
+
+    await message.answer(
+        f"Расписание с {today.strftime('%d.%m.%Y')} "
+        f"по {last_day.strftime('%d.%m.%Y')}:"
+    )
+
+    for lesson in week_lessons:
+        display_date = datetime.fromisoformat(lesson["date"]).strftime("%d.%m.%Y")
+
+        await message.answer(
+            f"№ {lesson['id']} · {display_date} · {lesson['time']}\n"
+            f"Ученик: {lesson['student']}\n"
+            f"Предмет: {lesson['subject']}\n"
+            f"Продолжительность: {lesson['duration']} мин."
+        )
 
 
 async def main():

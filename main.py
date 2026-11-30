@@ -49,6 +49,10 @@ class AddLesson(StatesGroup):
     duration = State()
 
 
+class ViewSchedule(StatesGroup):
+    date = State()
+
+
 @dp.message(CommandStart())
 async def start_handler(message: Message):
     await message.answer(
@@ -215,6 +219,57 @@ async def duration_handler(message: Message, state: FSMContext):
         f"Время: {data['time']}\n"
         f"Продолжительность: {data['duration']} мин.\n\n"
     )
+
+    await state.clear()
+
+
+@dp.message(Command("day"))
+async def day_handler(message: Message, state: FSMContext):
+    await state.clear()
+    await state.set_state(ViewSchedule.date)
+    await message.answer(
+        "На какую дату показать расписание? " "Введите дату в формате ДД.ММ.ГГГГ:"
+    )
+
+
+@dp.message(ViewSchedule.date)
+async def schedule_date_handler(message: Message, state: FSMContext):
+    if not message.text:
+        await message.answer("Введите дату текстом, например 12.12.2026:")
+        return
+
+    date_text = message.text.strip()
+
+    try:
+        selected_date = datetime.strptime(date_text, "%d.%m.%Y").date()
+    except ValueError:
+        await message.answer(
+            "Некорректная дата. Введите существующую дату " "в формате ДД.ММ.ГГГГ:"
+        )
+        return
+
+    lessons = load_lessons()
+
+    day_lessons = [
+        lesson for lesson in lessons if lesson["date"] == selected_date.isoformat()
+    ]
+
+    day_lessons.sort(key=lambda lesson: lesson["time"])
+
+    display_date = selected_date.strftime("%d.%m.%Y")
+
+    if not day_lessons:
+        await message.answer(f"На {display_date} занятий нет.")
+    else:
+        await message.answer(f"Расписание на {display_date}:")
+
+        for lesson in day_lessons:
+            await message.answer(
+                f"№ {lesson['id']} · {lesson['time']}\n"
+                f"Ученик: {lesson['student']}\n"
+                f"Предмет: {lesson['subject']}\n"
+                f"Продолжительность: {lesson['duration']} мин."
+            )
 
     await state.clear()
 

@@ -1,14 +1,26 @@
 import asyncio
 import os
+from datetime import datetime
 
 from aiogram import Bot, Dispatcher
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import Message
 from dotenv import load_dotenv
+from duration import parse_duration
 
 load_dotenv(dotenv_path=".env")
 
 dp = Dispatcher()
+
+
+class AddLesson(StatesGroup):
+    student = State()
+    subject = State()
+    date = State()
+    time = State()
+    duration = State()
 
 
 @dp.message(CommandStart())
@@ -17,6 +29,148 @@ async def start_handler(message: Message):
         "Привет! Я бот для расписания индивидуальных занятий.\n"
         "Здесь можно будет добавлять, просматривать и отменять занятия."
     )
+
+
+@dp.message(Command("add"))
+async def add_lesson_handler(message: Message, state: FSMContext):
+    await state.clear()
+    await state.set_state(AddLesson.student)
+    await message.answer("Введите имя ученика")
+
+
+@dp.message(AddLesson.student)
+async def student_handler(message: Message, state: FSMContext):
+    if not message.text:
+        await message.answer("Введите имя ученика текстом:")
+        return
+
+    student = message.text.strip()
+
+    if not student:
+        await message.answer("Имя не должно быть пустым. Введите имя ученика:")
+        return
+
+    await state.update_data(student=student)
+    await state.set_state(AddLesson.subject)
+    await message.answer("Введите предмет:")
+
+
+@dp.message(AddLesson.subject)
+async def subject_handler(message: Message, state: FSMContext):
+    if not message.text:
+        await message.answer("Введите предмет текстом")
+        return
+    subject = message.text.strip()
+    if not subject:
+        await message.answer("Предмет не должет быть пустым. Введите предмет:")
+        return
+    await state.update_data(subject=subject)
+    await state.set_state(AddLesson.date)
+    await message.answer(
+        "Введите дату занятия в формате ДД.ММ.ГГГГ, например 21.11.2026"
+    )
+
+
+@dp.message(AddLesson.date)
+async def date_handler(message: Message, state: FSMContext):
+    if not message.text:
+        await message.answer("Введите дату текстом, например 21.11.2026:")
+        return
+
+    date_text = message.text.strip()
+
+    try:
+        lesson_date = datetime.strptime(date_text, "%d.%m.%Y").date()
+    except ValueError:
+        await message.answer(
+            "Некорректная дата. Введите существующую дату "
+            "в формате ДД.ММ.ГГГГ, например 21.11.2026:"
+        )
+        return
+    if lesson_date < datetime.now().date():
+        await message.answer(
+            "Нельзя добавить занятие на прошедшую дату. "
+            "Введите сегодняшнюю или будущую дату в формате ДД.ММ.ГГГГ:"
+        )
+        return
+
+    await state.update_data(date=lesson_date.isoformat())
+    await state.set_state(AddLesson.time)
+    await message.answer(
+        "Введите время начала занятия в формате ЧЧ:ММ, например 15:30:"
+    )
+
+
+@dp.message(AddLesson.time)
+async def time_handler(message: Message, state: FSMContext):
+    if not message.text:
+        await message.answer("Введите время текстом, например 15:30:")
+        return
+
+    time_text = message.text.strip()
+
+    try:
+        lesson_time = datetime.strptime(time_text, "%H:%M").time()
+    except ValueError:
+        await message.answer(
+            "Некорректное время. Введите время " "в формате ЧЧ:ММ, например 15:30:"
+        )
+        return
+
+    data = await state.get_data()
+    lesson_date = datetime.fromisoformat(data["date"]).date()
+    lesson_start = datetime.combine(lesson_date, lesson_time)
+
+    if lesson_start <= datetime.now():
+        await state.set_state(AddLesson.date)
+        await message.answer(
+            "Указанное начало занятия уже прошло. "
+            "Введите дату заново в формате ДД.ММ.ГГГГ, "
+            "затем укажите будущее время:"
+        )
+        return
+
+    await state.update_data(time=lesson_time.strftime("%H:%M"))
+    await state.set_state(AddLesson.duration)
+    await message.answer(
+        "Введите продолжительность занятия, " "например 60 минут или 1,5 часа:"
+    )
+
+
+@dp.message(AddLesson.duration)
+async def duration_handler(message: Message, state: FSMContext):
+    if not message.text:
+        await message.answer(
+            "Введите продолжительность текстом, " "например 60 минут или 1,5 часа:"
+        )
+        return
+
+    minutes = parse_duration(message.text)
+
+    if minutes is None:
+        await message.answer(
+            "Не удалось распознать продолжительность. "
+            "Введите положительную продолжительность "
+            "не больше 24 часов, например 60 минут или 1,5 часа:"
+        )
+        return
+
+    await state.update_data(duration=minutes)
+    data = await state.get_data()
+
+    lesson_date = datetime.fromisoformat(data["date"]).strftime("%d.%m.%Y")
+
+    await message.answer(
+        "Данные занятия собраны:\n"
+        f"Ученик: {data['student']}\n"
+        f"Предмет: {data['subject']}\n"
+        f"Дата: {lesson_date}\n"
+        f"Время: {data['time']}\n"
+        f"Продолжительность: {data['duration']} мин.\n\n"
+        "Сохранение в файл пока не подключено."
+    )
+
+    await state.clear()
 
 
 async def main():

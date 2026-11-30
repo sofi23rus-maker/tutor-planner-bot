@@ -1,3 +1,4 @@
+import json
 import asyncio
 import os
 from datetime import datetime
@@ -13,6 +14,31 @@ from duration import parse_duration
 load_dotenv(dotenv_path=".env")
 
 dp = Dispatcher()
+
+LESSONS_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "lessons.json",
+)
+
+
+def load_lessons():
+    try:
+        with open(LESSONS_FILE, "r", encoding="utf-8") as file:
+            lessons = json.load(file)
+    except FileNotFoundError:
+        return []
+
+    return lessons
+
+
+def save_lessons(lessons):
+    with open(LESSONS_FILE, "w", encoding="utf-8") as file:
+        json.dump(
+            lessons,
+            file,
+            ensure_ascii=False,
+            indent=4,
+        )
 
 
 class AddLesson(StatesGroup):
@@ -157,17 +183,37 @@ async def duration_handler(message: Message, state: FSMContext):
 
     await state.update_data(duration=minutes)
     data = await state.get_data()
+    lessons = load_lessons()
+
+    lesson_id = (
+        max(
+            (lesson["id"] for lesson in lessons),
+            default=0,
+        )
+        + 1
+    )
+
+    lesson = {
+        "id": lesson_id,
+        "student": data["student"],
+        "subject": data["subject"],
+        "date": data["date"],
+        "time": data["time"],
+        "duration": data["duration"],
+    }
+
+    lessons.append(lesson)
+    save_lessons(lessons)
 
     lesson_date = datetime.fromisoformat(data["date"]).strftime("%d.%m.%Y")
 
     await message.answer(
-        "Данные занятия собраны:\n"
+        f"Занятие № {lesson_id} сохранено:\n"
         f"Ученик: {data['student']}\n"
         f"Предмет: {data['subject']}\n"
         f"Дата: {lesson_date}\n"
         f"Время: {data['time']}\n"
         f"Продолжительность: {data['duration']} мин.\n\n"
-        "Сохранение в файл пока не подключено."
     )
 
     await state.clear()

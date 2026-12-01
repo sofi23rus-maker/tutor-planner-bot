@@ -124,25 +124,25 @@ async def subject_handler(message: Message, state: FSMContext):
         return
     await state.update_data(subject=subject)
     await state.set_state(AddLesson.date)
-    await message.answer(
-        "Введите дату занятия в формате ДД.ММ.ГГГГ, например 21.11.2026"
-    )
+    await message.answer("Введите дату занятия")
 
 
 @dp.message(AddLesson.date)
 async def date_handler(message: Message, state: FSMContext):
     if not message.text:
-        await message.answer("Введите дату текстом, например 21.11.2026:")
+        await message.answer("Введите дату текстом, например 30.12.2026:")
         return
 
     date_text = message.text.strip()
+    if date_text.count(".") == 1:
+        date_text = f"{date_text}.{datetime.now().year}"
 
     try:
         lesson_date = datetime.strptime(date_text, "%d.%m.%Y").date()
     except ValueError:
         await message.answer(
             "Некорректная дата. Введите существующую дату "
-            "в формате ДД.ММ.ГГГГ, например 21.11.2026:"
+            "в формате ДД.ММ.ГГГГ, например 30.12.2026:"
         )
         return
     if lesson_date < datetime.now().date():
@@ -154,9 +154,7 @@ async def date_handler(message: Message, state: FSMContext):
 
     await state.update_data(date=lesson_date.isoformat())
     await state.set_state(AddLesson.time)
-    await message.answer(
-        "Введите время начала занятия в формате ЧЧ:ММ, например 15:30:"
-    )
+    await message.answer("Введите время начала занятия")
 
 
 @dp.message(AddLesson.time)
@@ -165,7 +163,9 @@ async def time_handler(message: Message, state: FSMContext):
         await message.answer("Введите время текстом, например 15:30:")
         return
 
-    time_text = message.text.strip()
+    time_text = message.text.strip().replace(".", ":")
+    if time_text.isdigit():
+        time_text += ":00"
 
     try:
         lesson_time = datetime.strptime(time_text, "%H:%M").time()
@@ -194,18 +194,22 @@ async def time_handler(message: Message, state: FSMContext):
         "Введите продолжительность занятия, " "например 60 минут или 1,5 часа:"
     )
 
+
 async def finish_add_lesson(message: Message, state: FSMContext):
     data = await state.get_data()
     lessons = load_lessons()
 
-    lesson_id = max(
-        (
-            lesson["id"]
-            for lesson in lessons
-            if lesson.get("user_id") == message.from_user.id
-        ),
-        default=0,
-    ) + 1
+    lesson_id = (
+        max(
+            (
+                lesson["id"]
+                for lesson in lessons
+                if lesson.get("user_id") == message.from_user.id
+            ),
+            default=0,
+        )
+        + 1
+    )
 
     lesson = {
         "id": lesson_id,
@@ -220,9 +224,7 @@ async def finish_add_lesson(message: Message, state: FSMContext):
     lessons.append(lesson)
     save_lessons(lessons)
 
-    lesson_date = datetime.fromisoformat(
-        data["date"]
-    ).strftime("%d.%m.%Y")
+    lesson_date = datetime.fromisoformat(data["date"]).strftime("%d.%m.%Y")
 
     await message.answer(
         f"Занятие № {lesson_id} сохранено:\n"
@@ -234,13 +236,13 @@ async def finish_add_lesson(message: Message, state: FSMContext):
     )
 
     await state.clear()
-    
+
+
 @dp.message(AddLesson.duration)
 async def duration_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer(
-            "Введите продолжительность текстом, "
-            "например 60 минут или 1,5 часа:"
+            "Введите продолжительность текстом, " "например 60 минут или 1,5 часа:"
         )
         return
 
@@ -265,14 +267,10 @@ async def duration_handler(message: Message, state: FSMContext):
     if overlapping:
         await state.set_state(AddLesson.confirm_overlap)
 
-        await message.answer(
-            "Новое занятие пересекается с уже сохранёнными:"
-        )
+        await message.answer("Новое занятие пересекается с уже сохранёнными:")
 
         for lesson in overlapping:
-            display_date = datetime.fromisoformat(
-                lesson["date"]
-            ).strftime("%d.%m.%Y")
+            display_date = datetime.fromisoformat(lesson["date"]).strftime("%d.%m.%Y")
 
             await message.answer(
                 f"№ {lesson['id']} · {display_date} · {lesson['time']}\n"
@@ -282,12 +280,12 @@ async def duration_handler(message: Message, state: FSMContext):
             )
 
         await message.answer(
-            "Всё равно добавить новое занятие? "
-            "Ответьте «Да» или «Нет»."
+            "Всё равно добавить новое занятие? " "Ответьте «Да» или «Нет»."
         )
         return
 
     await finish_add_lesson(message, state)
+
 
 @dp.message(AddLesson.confirm_overlap)
 async def confirm_overlap_handler(message: Message, state: FSMContext):
@@ -308,9 +306,8 @@ async def confirm_overlap_handler(message: Message, state: FSMContext):
         )
 
     else:
-        await message.answer(
-            "Не удалось распознать ответ. Напишите «Да» или «Нет»."
-        )
+        await message.answer("Не удалось распознать ответ. Напишите «Да» или «Нет».")
+
 
 @dp.message(Command("day"))
 async def day_handler(message: Message, state: FSMContext):
@@ -333,7 +330,8 @@ async def schedule_date_handler(message: Message, state: FSMContext):
         return
 
     date_text = message.text.strip()
-
+    if date_text.count(".") == 1:
+        date_text = f"{date_text}.{datetime.now().year}"
     try:
         selected_date = datetime.strptime(date_text, "%d.%m.%Y").date()
     except ValueError:

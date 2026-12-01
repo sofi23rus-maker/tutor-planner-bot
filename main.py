@@ -3,7 +3,7 @@ import asyncio
 import os
 from datetime import datetime, timedelta
 
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -96,7 +96,7 @@ async def add_lesson_handler(message: Message, state: FSMContext):
     await message.answer("Введите имя ученика")
 
 
-@dp.message(AddLesson.student)
+@dp.message(AddLesson.student, ~F.text.startswith("/"))
 async def student_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Введите имя ученика текстом:")
@@ -113,7 +113,7 @@ async def student_handler(message: Message, state: FSMContext):
     await message.answer("Введите предмет:")
 
 
-@dp.message(AddLesson.subject)
+@dp.message(AddLesson.subject, ~F.text.startswith("/"))
 async def subject_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Введите предмет текстом")
@@ -127,7 +127,7 @@ async def subject_handler(message: Message, state: FSMContext):
     await message.answer("Введите дату занятия")
 
 
-@dp.message(AddLesson.date)
+@dp.message(AddLesson.date, ~F.text.startswith("/"))
 async def date_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Введите дату текстом, например 30.12.2026:")
@@ -157,7 +157,7 @@ async def date_handler(message: Message, state: FSMContext):
     await message.answer("Введите время начала занятия")
 
 
-@dp.message(AddLesson.time)
+@dp.message(AddLesson.time, ~F.text.startswith("/"))
 async def time_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Введите время текстом, например 15:30:")
@@ -238,7 +238,7 @@ async def finish_add_lesson(message: Message, state: FSMContext):
     await state.clear()
 
 
-@dp.message(AddLesson.duration)
+@dp.message(AddLesson.duration, ~F.text.startswith("/"))
 async def duration_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer(
@@ -287,7 +287,7 @@ async def duration_handler(message: Message, state: FSMContext):
     await finish_add_lesson(message, state)
 
 
-@dp.message(AddLesson.confirm_overlap)
+@dp.message(AddLesson.confirm_overlap, ~F.text.startswith("/"))
 async def confirm_overlap_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Ответьте текстом: «Да» или «Нет».")
@@ -323,7 +323,7 @@ async def day_handler(message: Message, state: FSMContext):
     )
 
 
-@dp.message(ViewSchedule.date)
+@dp.message(ViewSchedule.date, ~F.text.startswith("/"))
 async def schedule_date_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Введите дату текстом, например 12.12.2026:")
@@ -462,7 +462,7 @@ async def all_lessons_handler(message: Message, state: FSMContext):
         )
 
 
-@dp.message(CancelLesson.lesson_id)
+@dp.message(CancelLesson.lesson_id, ~F.text.startswith("/"))
 async def cancel_lesson_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Введите номер занятия текстом:")

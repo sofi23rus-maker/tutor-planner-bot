@@ -1,7 +1,7 @@
 @echo off
 setlocal
 
-rem Switch from codex_files to the project folder.
+rem Switch from launcher to the project folder.
 cd /d "%~dp0.."
 if errorlevel 1 (
     echo ERROR: Cannot open the project folder.

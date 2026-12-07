@@ -2,3 +2,8 @@
 __pycache__/
 .env
 lessons.json
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+codex_files/data/

@@ -1,57 +1,41 @@
-import json
 import asyncio
 import os
+import uuid
+from contextlib import suppress
+from pathlib import Path
 from datetime import datetime, timedelta
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
+from aiogram.fsm.storage.memory import SimpleEventIsolation
 from aiogram.types import BotCommand, MenuButtonCommands, Message
 from dotenv import load_dotenv
 from duration import parse_duration
+from codex_files.sqlite_storage import LessonStorage, StorageError
+from codex_files.storage_middleware import StorageErrorsMiddleware
 
 load_dotenv(dotenv_path=".env")
 
-dp = Dispatcher()
+dp = Dispatcher(events_isolation=SimpleEventIsolation())
+# Расписание доступно только в личной переписке с ботом.
+dp.message.filter(F.chat.type == "private")
+dp.message.outer_middleware(StorageErrorsMiddleware())
 
-LESSONS_FILE = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "lessons.json",
-)
-
-
-def load_lessons():
-    try:
-        with open(LESSONS_FILE, "r", encoding="utf-8") as file:
-            lessons = json.load(file)
-    except FileNotFoundError:
-        return []
-
-    return lessons
+DATABASE = Path(__file__).resolve().parent / "codex_files" / "data" / "lessons.sqlite3"
+storage = LessonStorage(DATABASE)
 
 
-def load_user_lessons(user_id):
-    lessons = load_lessons()
-
-    return [lesson for lesson in lessons if lesson.get("user_id") == user_id]
+async def load_user_lessons(user_id):
+    return await asyncio.to_thread(storage.list_lessons, user_id)
 
 
-def save_lessons(lessons):
-    with open(LESSONS_FILE, "w", encoding="utf-8") as file:
-        json.dump(
-            lessons,
-            file,
-            ensure_ascii=False,
-            indent=4,
-        )
-
-
-def find_overlapping_lessons(user_id, data):
+async def find_overlapping_lessons(user_id, data):
     new_start = datetime.fromisoformat(f"{data['date']}T{data['time']}")
     new_end = new_start + timedelta(minutes=data["duration"])
 
-    lessons = load_user_lessons(user_id)
+    lessons = await load_user_lessons(user_id)
     overlapping = []
 
     for lesson in lessons:
@@ -92,6 +76,7 @@ async def start_handler(message: Message):
 @dp.message(Command("add"))
 async def add_lesson_handler(message: Message, state: FSMContext):
     await state.clear()
+    await state.update_data(operation_id=uuid.uuid4().hex)
     await state.set_state(AddLesson.student)
     await message.answer("Введите имя ученика")
 
@@ -108,6 +93,10 @@ async def student_handler(message: Message, state: FSMContext):
         await message.answer("Имя не должно быть пустым. Введите имя ученика:")
         return
 
+    if len(student) > 200:
+        await message.answer("Введите имя не длиннее 200 символов:")
+        return
+
     await state.update_data(student=student)
     await state.set_state(AddLesson.subject)
     await message.answer("Введите предмет:")
@@ -121,6 +110,9 @@ async def subject_handler(message: Message, state: FSMContext):
     subject = message.text.strip()
     if not subject:
         await message.answer("Предмет не должет быть пустым. Введите предмет:")
+        return
+    if len(subject) > 200:
+        await message.answer("Введите предмет не длиннее 200 символов:")
         return
     await state.update_data(subject=subject)
     await state.set_state(AddLesson.date)
@@ -197,32 +189,29 @@ async def time_handler(message: Message, state: FSMContext):
 
 async def finish_add_lesson(message: Message, state: FSMContext):
     data = await state.get_data()
-    lessons = load_lessons()
+    # Повторный ответ не должен создавать ещё одну запись после завершения диалога.
+    required_fields = {"student", "subject", "date", "time", "duration"}
+    if not required_fields.issubset(data):
+        return
 
-    lesson_id = (
-        max(
-            (
-                lesson["id"]
-                for lesson in lessons
-                if lesson.get("user_id") == message.from_user.id
-            ),
-            default=0,
+    lesson_start = datetime.fromisoformat(f"{data['date']}T{data['time']}")
+    if lesson_start <= datetime.now():
+        await state.set_state(AddLesson.date)
+        await message.answer(
+            "Пока вы вводили данные, указанное время уже прошло. "
+            "Занятие не сохранено. Введите новую дату занятия:"
         )
-        + 1
+        return
+
+    operation_id = data.get("operation_id")
+    if not operation_id:
+        operation_id = uuid.uuid4().hex
+        await state.update_data(operation_id=operation_id)
+    lesson_id = await asyncio.to_thread(
+        storage.add_lesson, message.from_user.id, data, operation_id
     )
-
-    lesson = {
-        "id": lesson_id,
-        "user_id": message.from_user.id,
-        "student": data["student"],
-        "subject": data["subject"],
-        "date": data["date"],
-        "time": data["time"],
-        "duration": data["duration"],
-    }
-
-    lessons.append(lesson)
-    save_lessons(lessons)
+    # Запись уже сохранена: сбой отправки ответа не должен повторять добавление.
+    await state.clear()
 
     lesson_date = datetime.fromisoformat(data["date"]).strftime("%d.%m.%Y")
 
@@ -234,8 +223,6 @@ async def finish_add_lesson(message: Message, state: FSMContext):
         f"Время: {data['time']}\n"
         f"Продолжительность: {data['duration']} мин."
     )
-
-    await state.clear()
 
 
 @dp.message(AddLesson.duration, ~F.text.startswith("/"))
@@ -259,7 +246,7 @@ async def duration_handler(message: Message, state: FSMContext):
     await state.update_data(duration=minutes)
     data = await state.get_data()
 
-    overlapping = find_overlapping_lessons(
+    overlapping = await find_overlapping_lessons(
         message.from_user.id,
         data,
     )
@@ -340,7 +327,7 @@ async def schedule_date_handler(message: Message, state: FSMContext):
         )
         return
 
-    lessons = load_user_lessons(message.from_user.id)
+    lessons = await load_user_lessons(message.from_user.id)
 
     day_lessons = [
         lesson for lesson in lessons if lesson["date"] == selected_date.isoformat()
@@ -388,7 +375,7 @@ async def week_handler(message: Message, state: FSMContext):
     today = datetime.now().date()
     end_date = today + timedelta(days=7)
 
-    lessons = load_user_lessons(message.from_user.id)
+    lessons = await load_user_lessons(message.from_user.id)
 
     week_lessons = [
         lesson
@@ -442,7 +429,7 @@ async def all_lessons_handler(message: Message, state: FSMContext):
     else:
         await state.clear()
 
-    lessons = load_user_lessons(message.from_user.id)
+    lessons = await load_user_lessons(message.from_user.id)
     lessons.sort(key=lambda lesson: (lesson["date"], lesson["time"]))
 
     if not lessons:
@@ -480,33 +467,39 @@ async def cancel_lesson_handler(message: Message, state: FSMContext):
         await message.answer("Введите номер больше нуля:")
         return
 
-    lessons = load_lessons()
-
-    lesson_to_cancel = next(
-        (
-            lesson
-            for lesson in lessons
-            if lesson["id"] == lesson_id
-            and lesson.get("user_id") == message.from_user.id
-        ),
-        None,
+    cancelled = await asyncio.to_thread(
+        storage.cancel_lesson, message.from_user.id, lesson_id
     )
-
-    if lesson_to_cancel is None:
+    if not cancelled:
         await message.answer(
             "Занятие с таким номером не найдено. "
             "Проверьте номер и введите его ещё раз:"
         )
         return
 
-    lessons.remove(lesson_to_cancel)
-    save_lessons(lessons)
-
     await state.clear()
     await message.answer(f"Занятие № {lesson_id} отменено.")
 
 
+async def automatic_backups():
+    while True:
+        await asyncio.sleep(24 * 60 * 60)
+        try:
+            await asyncio.to_thread(storage.backup, DATABASE.parent / "backups")
+        except StorageError:
+            print("Не удалось создать резервную копию. Проверьте доступ к диску.")
+
+
 async def main():
+    if not DATABASE.exists():
+        print("Сначала выполните перенос: .\\.venv\\Scripts\\python.exe codex_files\\migrate_to_sqlite.py")
+        return
+    try:
+        await asyncio.to_thread(storage.initialize)
+        await asyncio.to_thread(storage.backup, DATABASE.parent / "backups")
+    except StorageError:
+        print("База или резервная копия недоступна. Бот не запущен; данные не сбрасывались.")
+        return
     token = os.getenv("BOT_TOKEN")
 
     if not token:
@@ -528,7 +521,13 @@ async def main():
     await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
 
     print("Запускаем бота. Для остановки нажми Ctrl+C.")
-    await dp.start_polling(bot)
+    backup_task = asyncio.create_task(automatic_backups())
+    try:
+        await dp.start_polling(bot)
+    finally:
+        backup_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await backup_task
 
 
 if __name__ == "__main__":

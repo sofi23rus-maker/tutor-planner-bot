@@ -180,14 +180,16 @@ class CleanupRegressionTests(unittest.TestCase):
         self.assertTrue(unknown.exists() and fresh.exists())
 
     def test_one_locked_expired_file_does_not_block_removal_of_other_files(self):
-        locked = self.directory / ('lessons-20000101-000000-' + 'a' * 32 + '.tmp')
-        other = self.directory / ('lessons-20000101-000000-' + 'b' * 32 + '.tmp')
+        # Exercise equivalent spellings of a path, as on Windows CI runners.
+        directory = self.directory / '..' / self.directory.name
+        locked = directory / ('lessons-20000101-000000-' + 'a' * 32 + '.tmp')
+        other = directory / ('lessons-20000101-000000-' + 'b' * 32 + '.tmp')
         for path in (locked, other):
             copyfile(self.storage.path, path)
         original_unlink = Path.unlink
 
         def selective_unlink(path, *args, **kwargs):
-            if path == locked:
+            if path.resolve() == locked.resolve():
                 raise PermissionError('simulated locked file')
             return original_unlink(path, *args, **kwargs)
 

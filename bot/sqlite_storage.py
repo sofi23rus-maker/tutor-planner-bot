@@ -37,6 +37,20 @@ class MoveOverlap(Exception):
         self.lessons = lessons
 
 
+class EditChanged(Exception):
+    """The selected lesson changed or disappeared before confirmation."""
+
+
+class EditAlreadyApplied(Exception):
+    """The edit completed, followed by another change or cancellation."""
+
+
+class EditOverlap(Exception):
+    def __init__(self, lessons):
+        super().__init__('Schedule conflicts changed')
+        self.lessons = lessons
+
+
 class LessonStorage:
     def __init__(self, path):
         self.path = Path(path).resolve()
@@ -172,6 +186,28 @@ class LessonStorage:
             return [dict(row) for row in db.execute('''SELECT id,user_id,student,subject,date,time,duration
                 FROM lessons WHERE user_id=? ORDER BY date,time,id''', (user_id,))]
 
+    def get_lesson(self, user_id, lesson_id):
+        self._user_id(user_id)
+        if type(lesson_id) is not int or not 0 < lesson_id <= 2**63 - 1:
+            raise ValueError('Invalid lesson_id')
+        with self._connection() as db:
+            row = db.execute('SELECT * FROM lessons WHERE user_id=? AND id=?', (user_id, lesson_id)).fetchone()
+            return dict(row) if row else None
+
+    def lesson_page(self, user_id, page=0, page_size=5):
+        """Count and select from one read snapshot; fetch only one bounded page."""
+        self._user_id(user_id)
+        if type(page) is not int or page < 0 or type(page_size) is not int or not 1 <= page_size <= 5:
+            raise ValueError('Invalid page')
+        with self._connection() as db:
+            db.execute('BEGIN')
+            total = db.execute('SELECT count(*) FROM lessons WHERE user_id=?', (user_id,)).fetchone()[0]
+            pages = max(1, (total + page_size - 1) // page_size)
+            page = min(page, pages - 1)
+            rows = [dict(row) for row in db.execute('''SELECT * FROM lessons WHERE user_id=?
+                ORDER BY date,time,id LIMIT ? OFFSET ?''', (user_id, page_size, page * page_size))]
+            return dict(lessons=rows, total=total, page=page, pages=pages)
+
     def cancel_lesson(self, user_id, lesson_id):
         self._user_id(user_id)
         if type(lesson_id) is not int or lesson_id <= 0:
@@ -188,19 +224,33 @@ class LessonStorage:
         typed payload hashes distinguish them from additions without a migration.
         Check the clock and conflicts AFTER obtaining the SQLite write lock.
         """
+        target = dict(original, date=new_date, time=new_time)
+        return self._change_lesson(user_id, original, target, operation_id, 'move', approved_conflicts, clock)
+
+    def edit_lesson(self, user_id, original, field, value, operation_id, approved_conflicts=()):
+        if field not in ('student', 'subject', 'duration'):
+            raise ValueError('Invalid editable field')
+        return self._change_lesson(user_id, original, dict(original, **{field: value}),
+                                   operation_id, 'edit', approved_conflicts)
+
+    def _change_lesson(self, user_id, original, proposed, operation_id, kind,
+                        approved_conflicts=(), clock=None):
         self._user_id(user_id)
         lesson_id = original['id']
         if type(lesson_id) is not int or not 0 < lesson_id <= 2**63 - 1:
             raise ValueError('Invalid lesson_id')
         before = self._lesson(original)
-        target = self._lesson(dict(before, date=new_date, time=new_time))
+        target = self._lesson(proposed)
         # Reject a calendar overflow before starting a transaction.
-        datetime.fromisoformat(f"{new_date}T{new_time}") + timedelta(minutes=target['duration'])
+        datetime.fromisoformat(f"{target['date']}T{target['time']}") + timedelta(minutes=target['duration'])
         if not isinstance(operation_id, str) or not operation_id.strip() or len(operation_id) > 195:
             raise ValueError('Invalid operation_id')
-        key = 'move:' + operation_id
-        payload = dict(kind='move', id=lesson_id, original=before, target=target)
+        key = kind + ':' + operation_id
+        payload = dict(kind=kind, id=lesson_id, original=before, target=target)
         digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
+        changed = MoveChanged if kind == 'move' else EditChanged
+        applied = MoveAlreadyApplied if kind == 'move' else EditAlreadyApplied
+        overlap = MoveOverlap if kind == 'move' else EditOverlap
 
         def signature(rows):
             return sorted((row['id'], json.dumps(self._lesson(row), sort_keys=True, ensure_ascii=False))
@@ -211,28 +261,32 @@ class LessonStorage:
                                   (user_id, key)).fetchone()
             if previous:
                 if previous['payload_hash'] != digest:
-                    raise OperationConflict('Move key already used with different data')
+                    raise OperationConflict('Change key already used with different data')
                 current = db.execute('SELECT * FROM lessons WHERE user_id=? AND id=?',
                                      (user_id, lesson_id)).fetchone()
                 if current is None or self._lesson(dict(current)) != target:
-                    raise MoveAlreadyApplied()
+                    raise applied()
                 return previous['lesson_id']
             row = db.execute('SELECT * FROM lessons WHERE user_id=? AND id=?', (user_id, lesson_id)).fetchone()
             if row is None or self._lesson(dict(row)) != before:
-                raise MoveChanged()
-            start = require_future(target, (clock or datetime.now)())
+                raise changed()
+            start = datetime.fromisoformat(f"{target['date']}T{target['time']}")
+            if kind == 'move':
+                require_future(target, (clock or datetime.now)())
             end = start + timedelta(minutes=target['duration'])
             conflicts = []
-            for other in db.execute('SELECT * FROM lessons WHERE user_id=? AND id<>? ORDER BY date,time,id',
-                                    (user_id, lesson_id)):
-                other_start = datetime.fromisoformat(f"{other['date']}T{other['time']}")
-                if start < other_start + timedelta(minutes=other['duration']) and other_start < end:
-                    conflicts.append(dict(other))
+            if kind == 'move' or target['duration'] != before['duration']:
+                for other in db.execute('SELECT * FROM lessons WHERE user_id=? AND id<>? ORDER BY date,time,id',
+                                        (user_id, lesson_id)):
+                    other_start = datetime.fromisoformat(f"{other['date']}T{other['time']}")
+                    if start < other_start + timedelta(minutes=other['duration']) and other_start < end:
+                        conflicts.append(dict(other))
             # A stale approval cannot silently allow newly added/changed conflicts.
             if conflicts and signature(conflicts) != signature(approved_conflicts):
-                raise MoveOverlap(conflicts)
-            db.execute('UPDATE lessons SET date=?,time=? WHERE user_id=? AND id=?',
-                       (new_date, new_time, user_id, lesson_id))
+                raise overlap(conflicts)
+            db.execute('UPDATE lessons SET student=?,subject=?,date=?,time=?,duration=? WHERE user_id=? AND id=?',
+                       (target['student'], target['subject'], target['date'], target['time'],
+                        target['duration'], user_id, lesson_id))
             db.execute('INSERT INTO operations VALUES (?,?,?,?)', (user_id, key, digest, lesson_id))
             return lesson_id
 

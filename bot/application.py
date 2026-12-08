@@ -13,6 +13,8 @@ from bot.storage_middleware import StorageErrorsMiddleware
 from bot.settings_handlers import create_settings_router
 from bot.free_time_handlers import create_free_time_router
 from bot.move_handlers import create_move_router
+from bot.edit_handlers import create_edit_router
+from bot.schedule_pages import create_pages_router
 from bot.backup_policy import maintain_backups, cleanup_backups
 from bot.privacy_storage import DeletionLedger, PrivacyRepository
 
@@ -27,6 +29,8 @@ def create_dispatcher(service):
     dp.include_router(create_settings_router())
     dp.include_router(create_free_time_router())
     dp.include_router(create_move_router())
+    dp.include_router(create_edit_router())
+    dp.include_router(create_pages_router())
     dp.include_router(create_router())
     return dp
 
@@ -72,6 +76,7 @@ async def run():
             BotCommand(command='cancel', description='Отменить занятие'),
             BotCommand(command='free', description='Найти свободное время'),
             BotCommand(command='move', description='Перенести занятие'),
+            BotCommand(command='edit', description='Изменить занятие'),
             BotCommand(command='settings', description='Настройки'),
         ])
         await bot.set_chat_menu_button(menu_button=MenuButtonCommands())

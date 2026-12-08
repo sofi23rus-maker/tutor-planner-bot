@@ -6,17 +6,18 @@ from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from bot.duration import parse_duration
-from bot.bot_states import AddLesson, ViewSchedule, CancelLesson, MoveLesson
+from bot.bot_states import AddLesson, ViewSchedule, CancelLesson, MoveLesson, EditLesson
 from bot.lesson_service import LessonService
 from bot.validators import parse_date, parse_time, StartInPast
 from bot.message_utils import schedule_messages
+from bot.schedule_pages import show_all_page
 
 
 async def start_handler(message: Message, state: FSMContext):
     await state.clear()
     await message.answer(
         "Привет! Я бот для расписания индивидуальных занятий.\n"
-        "Здесь можно добавлять, просматривать, переносить и отменять занятия, "
+        "Здесь можно добавлять, просматривать, редактировать, переносить и отменять занятия, "
         "а также находить свободное время."
     )
 
@@ -231,9 +232,11 @@ async def day_handler(message: Message, state: FSMContext):
     current_state = await state.get_state()
     return_to_cancel = current_state == CancelLesson.lesson_id.state
     return_to_move = current_state == MoveLesson.lesson_id.state
+    return_to_edit = current_state == EditLesson.lesson_id.state
 
     await state.clear()
-    await state.update_data(return_to_cancel=return_to_cancel, return_to_move=return_to_move)
+    await state.update_data(return_to_cancel=return_to_cancel, return_to_move=return_to_move,
+                            return_to_edit=return_to_edit)
     await state.set_state(ViewSchedule.date)
 
     await message.answer(
@@ -260,17 +263,20 @@ async def schedule_date_handler(message: Message, state: FSMContext, service: Le
     data = await state.get_data()
     return_to_cancel = data.get("return_to_cancel", False)
     return_to_move = data.get("return_to_move", False)
+    return_to_edit = data.get("return_to_edit", False)
 
     await state.clear()
     if return_to_cancel:
         await state.set_state(CancelLesson.lesson_id)
     elif return_to_move:
         await state.set_state(MoveLesson.lesson_id)
+    elif return_to_edit:
+        await state.set_state(EditLesson.lesson_id)
 
     if not day_lessons:
         suggestion = (
             "\nВыберите другую дату через /day или найдите занятие через /week или /all."
-            if return_to_cancel or return_to_move else ""
+            if return_to_cancel or return_to_move or return_to_edit else ""
         )
         await message.answer(f"На {display_date} занятий нет.{suggestion}")
     else:
@@ -281,6 +287,8 @@ async def schedule_date_handler(message: Message, state: FSMContext, service: Le
             )
         elif return_to_move:
             await message.answer('После просмотра расписания отправьте номер занятия, которое хотите перенести.')
+        elif return_to_edit:
+            await message.answer('После просмотра расписания отправьте номер занятия, которое хотите изменить.')
         blocks = [f"Расписание на {display_date}:"]
         for lesson in day_lessons:
             blocks.append(
@@ -303,6 +311,8 @@ async def week_handler(message: Message, state: FSMContext, service: LessonServi
         )
     elif current_state == MoveLesson.lesson_id.state:
         await message.answer('После просмотра расписания отправьте номер занятия, которое хотите перенести.')
+    elif current_state == EditLesson.lesson_id.state:
+        await message.answer('После просмотра расписания отправьте номер занятия, которое хотите изменить.')
     else:
         await state.clear()
 
@@ -352,27 +362,12 @@ async def all_lessons_handler(message: Message, state: FSMContext, service: Less
         )
     elif current_state == MoveLesson.lesson_id.state:
         await message.answer('После просмотра расписания отправьте номер занятия, которое хотите перенести.')
+    elif current_state == EditLesson.lesson_id.state:
+        await message.answer('После просмотра расписания отправьте номер занятия, которое хотите изменить.')
     else:
         await state.clear()
 
-    lessons = await service.list_lessons(message.from_user.id)
-    lessons.sort(key=lambda lesson: (lesson["date"], lesson["time"]))
-
-    if not lessons:
-        await message.answer("Сохранённых занятий пока нет.")
-        return
-
-    await message.answer("Все сохранённые занятия:")
-
-    for lesson in lessons:
-        display_date = datetime.fromisoformat(lesson["date"]).strftime("%d.%m.%Y")
-
-        await message.answer(
-            f"№ {lesson['id']} · {display_date} · {lesson['time']}\n"
-            f"Ученик: {lesson['student']}\n"
-            f"Предмет: {lesson['subject']}\n"
-            f"Продолжительность: {lesson['duration']} мин."
-        )
+    await show_all_page(message, state, service)
 
 
 async def cancel_lesson_handler(message: Message, state: FSMContext, service: LessonService):

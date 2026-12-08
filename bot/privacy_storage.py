@@ -57,6 +57,21 @@ class PrivacyRepository:
             self._apply_deletions()
             return self.repository.add_lesson(user_id, data, operation_id)
 
+    def get_lesson(self, user_id, lesson_id):
+        with self.lock:
+            self._apply_deletions()
+            return self.repository.get_lesson(user_id, lesson_id)
+
+    def lesson_page(self, user_id, page=0, page_size=5):
+        with self.lock:
+            self._apply_deletions()
+            return self.repository.lesson_page(user_id, page, page_size)
+
+    def edit_lesson(self, user_id, original, field, value, operation_id, approved_conflicts=()):
+        with self.lock:
+            self._apply_deletions()
+            return self.repository.edit_lesson(user_id, original, field, value, operation_id, approved_conflicts)
+
     def cancel_lesson(self, user_id, lesson_id):
         with self.lock:
             self._apply_deletions()

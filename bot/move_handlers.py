@@ -30,10 +30,16 @@ async def move_number_handler(message, state, service):
     if original is None:
         await message.answer('Занятие с таким номером не найдено. Проверьте номер и введите его ещё раз:')
         return
+    await begin_move(message, state, original)
+
+
+async def begin_move(message, state, original):
+    """Use the same move flow for /move and the date/time choice in /edit."""
+    await state.clear()
     await state.update_data(original=original, move_operation_id=uuid.uuid4().hex)
     await state.set_state(MoveLesson.date)
     date = datetime.fromisoformat(original['date']).strftime('%d.%m.%Y')
-    await message.answer(f"Занятие № {number}: {original['student']} · {original['subject']}\n"
+    await message.answer(f"Занятие № {original['id']}: {original['student']} · {original['subject']}\n"
                          f"Сейчас: {date} · {original['time']} · {original['duration']} мин.\n"
                          'Введите новую дату в формате ДД.ММ.ГГГГ:')
 

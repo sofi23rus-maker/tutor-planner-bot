@@ -36,3 +36,10 @@ class MoveLesson(StatesGroup):
     date = State()
     time = State()
     confirm = State()
+
+
+class EditLesson(StatesGroup):
+    lesson_id = State()
+    field = State()
+    value = State()
+    confirm = State()

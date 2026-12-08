@@ -14,6 +14,16 @@ class LessonService:
     async def list_lessons(self, user_id):
         return await asyncio.to_thread(self.repository.list_lessons, user_id)
 
+    async def get_lesson(self, user_id, lesson_id):
+        return await asyncio.to_thread(self.repository.get_lesson, user_id, lesson_id)
+
+    async def lesson_page(self, user_id, page=0):
+        return await asyncio.to_thread(self.repository.lesson_page, user_id, page, 5)
+
+    async def edit_lesson(self, user_id, original, field, value, operation_id, approved_conflicts=()):
+        return await asyncio.to_thread(self.repository.edit_lesson, user_id, original,
+                                       field, value, operation_id, approved_conflicts)
+
     async def add_lesson(self, user_id, data, operation_id):
         require_future(data, self.now())
         return await asyncio.to_thread(self.repository.add_lesson, user_id, data, operation_id)

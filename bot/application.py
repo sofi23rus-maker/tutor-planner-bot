@@ -9,6 +9,9 @@ from bot.bot_handlers import create_router
 from bot.lesson_service import LessonService
 from bot.sqlite_storage import LessonStorage, StorageError
 from bot.storage_middleware import StorageErrorsMiddleware
+from bot.settings_handlers import create_settings_router
+from bot.backup_policy import maintain_backups
+from bot.privacy_storage import DeletionLedger, PrivacyRepository
 
 
 def create_dispatcher(service):
@@ -16,6 +19,9 @@ def create_dispatcher(service):
     dp['service'] = service
     dp.message.filter(F.chat.type == 'private')
     dp.message.outer_middleware(StorageErrorsMiddleware())
+    dp.callback_query.filter(F.message.chat.type == 'private')
+    dp.callback_query.outer_middleware(StorageErrorsMiddleware())
+    dp.include_router(create_settings_router())
     dp.include_router(create_router())
     return dp
 
@@ -24,21 +30,21 @@ async def automatic_backups(repository, directory):
     while True:
         await asyncio.sleep(24 * 60 * 60)
         try:
-            await asyncio.to_thread(repository.backup, directory)
+            await asyncio.to_thread(maintain_backups, repository, directory)
         except StorageError:
-            print('Не удалось создать резервную копию. Проверьте доступ к диску.')
+            print('Не удалось создать или очистить резервные копии. Проверьте доступ к диску.')
 
 
 async def run():
     if not config.DATABASE.exists():
         print('Сначала выполните перенос: .\\.venv\\Scripts\\python.exe bot\\migrate_to_sqlite.py')
         return
-    repository = LessonStorage(config.DATABASE)
+    repository = PrivacyRepository(LessonStorage(config.DATABASE), DeletionLedger(config.DELETION_LOG))
     try:
         await asyncio.to_thread(repository.initialize)
-        await asyncio.to_thread(repository.backup, config.BACKUPS)
+        await asyncio.to_thread(maintain_backups, repository, config.BACKUPS)
     except StorageError:
-        print('База или резервная копия недоступна. Бот не запущен; данные не сбрасывались.')
+        print('База, журнал удалений или резервные копии недоступны. Бот не запущен; данные не сбрасывались.')
         return
     token = config.load_token()
     if not token:
@@ -53,6 +59,7 @@ async def run():
             BotCommand(command='week', description='Расписание на семь дней'),
             BotCommand(command='all', description='Все сохранённые занятия'),
             BotCommand(command='cancel', description='Отменить занятие'),
+            BotCommand(command='settings', description='Настройки'),
         ])
         await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
         print('Запускаем бота. Для остановки нажми Ctrl+C.')

@@ -19,6 +19,9 @@ class LessonService:
     async def cancel_lesson(self, user_id, lesson_id):
         return await asyncio.to_thread(self.repository.cancel_lesson, user_id, lesson_id)
 
+    async def delete_user_data(self, user_id):
+        return await asyncio.to_thread(self.repository.delete_user_data, user_id)
+
     async def find_overlapping_lessons(self, user_id, data):
         start = datetime.fromisoformat(f"{data['date']}T{data['time']}")
         end = start + timedelta(minutes=data['duration'])

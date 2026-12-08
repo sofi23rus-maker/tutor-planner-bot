@@ -11,7 +11,8 @@ from bot.lesson_service import LessonService
 from bot.validators import parse_date, parse_time, StartInPast
 
 
-async def start_handler(message: Message):
+async def start_handler(message: Message, state: FSMContext):
+    await state.clear()
     await message.answer(
         "Привет! Я бот для расписания индивидуальных занятий.\n"
         "Здесь можно будет добавлять, просматривать и отменять занятия."

@@ -17,3 +17,8 @@ class ViewSchedule(StatesGroup):
 
 class CancelLesson(StatesGroup):
     lesson_id = State()
+
+
+class Settings(StatesGroup):
+    menu = State()
+    confirm_delete = State()

@@ -164,6 +164,16 @@ class LessonStorage:
             result = db.execute('DELETE FROM lessons WHERE user_id=? AND id=?', (user_id, lesson_id))
             return result.rowcount == 1
 
+    def delete_user_data(self, user_id):
+        """Forget this owner's active data atomically. External copies are separate."""
+        self._user_id(user_id)
+        with self._connection(write=True) as db:
+            db.execute('PRAGMA secure_delete=ON')
+            deleted = db.execute('DELETE FROM lessons WHERE user_id=?', (user_id,)).rowcount
+            db.execute('DELETE FROM operations WHERE user_id=?', (user_id,))
+            db.execute('DELETE FROM users WHERE user_id=?', (user_id,))
+            return deleted
+
     def import_records(self, records, source_hash):
         """Import validated legacy rows into an empty repository in one transaction."""
         if not isinstance(records, list):

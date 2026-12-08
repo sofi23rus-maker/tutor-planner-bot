@@ -62,6 +62,13 @@ class PrivacyRepository:
             self._apply_deletions()
             return self.repository.cancel_lesson(user_id, lesson_id)
 
+    def move_lesson(self, user_id, original, new_date, new_time, operation_id,
+                    approved_conflicts=(), clock=None):
+        with self.lock:
+            self._apply_deletions()
+            return self.repository.move_lesson(user_id, original, new_date, new_time,
+                                               operation_id, approved_conflicts, clock)
+
     def delete_user_data(self, user_id):
         self.repository._user_id(user_id)
         with self.lock:

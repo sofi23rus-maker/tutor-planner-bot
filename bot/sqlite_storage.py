@@ -9,8 +9,9 @@ import os
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from bot.validators import require_future
 
 
 class StorageError(Exception):
@@ -19,6 +20,21 @@ class StorageError(Exception):
 
 class OperationConflict(StorageError):
     """An operation key was reused with a different payload."""
+
+
+class MoveChanged(Exception):
+    """The selected lesson disappeared or changed since it was displayed."""
+
+
+class MoveAlreadyApplied(Exception):
+    """A completed move was retried after a later change or cancellation."""
+
+
+class MoveOverlap(Exception):
+    """The current conflicts need explicit approval before moving."""
+    def __init__(self, lessons):
+        super().__init__('Schedule conflicts changed')
+        self.lessons = lessons
 
 
 class LessonStorage:
@@ -163,6 +179,62 @@ class LessonStorage:
         with self._connection(write=True) as db:
             result = db.execute('DELETE FROM lessons WHERE user_id=? AND id=?', (user_id, lesson_id))
             return result.rowcount == 1
+
+    def move_lesson(self, user_id, original, new_date, new_time, operation_id,
+                    approved_conflicts=(), clock=None):
+        """Compare and update atomically; retries never restore an old position.
+
+        The existing operations table also records moves. Namespaced keys and
+        typed payload hashes distinguish them from additions without a migration.
+        Check the clock and conflicts AFTER obtaining the SQLite write lock.
+        """
+        self._user_id(user_id)
+        lesson_id = original['id']
+        if type(lesson_id) is not int or not 0 < lesson_id <= 2**63 - 1:
+            raise ValueError('Invalid lesson_id')
+        before = self._lesson(original)
+        target = self._lesson(dict(before, date=new_date, time=new_time))
+        # Reject a calendar overflow before starting a transaction.
+        datetime.fromisoformat(f"{new_date}T{new_time}") + timedelta(minutes=target['duration'])
+        if not isinstance(operation_id, str) or not operation_id.strip() or len(operation_id) > 195:
+            raise ValueError('Invalid operation_id')
+        key = 'move:' + operation_id
+        payload = dict(kind='move', id=lesson_id, original=before, target=target)
+        digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
+
+        def signature(rows):
+            return sorted((row['id'], json.dumps(self._lesson(row), sort_keys=True, ensure_ascii=False))
+                          for row in rows)
+
+        with self._connection(write=True) as db:
+            previous = db.execute('SELECT lesson_id,payload_hash FROM operations WHERE user_id=? AND operation_id=?',
+                                  (user_id, key)).fetchone()
+            if previous:
+                if previous['payload_hash'] != digest:
+                    raise OperationConflict('Move key already used with different data')
+                current = db.execute('SELECT * FROM lessons WHERE user_id=? AND id=?',
+                                     (user_id, lesson_id)).fetchone()
+                if current is None or self._lesson(dict(current)) != target:
+                    raise MoveAlreadyApplied()
+                return previous['lesson_id']
+            row = db.execute('SELECT * FROM lessons WHERE user_id=? AND id=?', (user_id, lesson_id)).fetchone()
+            if row is None or self._lesson(dict(row)) != before:
+                raise MoveChanged()
+            start = require_future(target, (clock or datetime.now)())
+            end = start + timedelta(minutes=target['duration'])
+            conflicts = []
+            for other in db.execute('SELECT * FROM lessons WHERE user_id=? AND id<>? ORDER BY date,time,id',
+                                    (user_id, lesson_id)):
+                other_start = datetime.fromisoformat(f"{other['date']}T{other['time']}")
+                if start < other_start + timedelta(minutes=other['duration']) and other_start < end:
+                    conflicts.append(dict(other))
+            # A stale approval cannot silently allow newly added/changed conflicts.
+            if conflicts and signature(conflicts) != signature(approved_conflicts):
+                raise MoveOverlap(conflicts)
+            db.execute('UPDATE lessons SET date=?,time=? WHERE user_id=? AND id=?',
+                       (new_date, new_time, user_id, lesson_id))
+            db.execute('INSERT INTO operations VALUES (?,?,?,?)', (user_id, key, digest, lesson_id))
+            return lesson_id
 
     def delete_user_data(self, user_id):
         """Forget this owner's active data atomically. External copies are separate."""

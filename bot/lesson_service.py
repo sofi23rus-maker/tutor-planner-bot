@@ -21,14 +21,21 @@ class LessonService:
     async def cancel_lesson(self, user_id, lesson_id):
         return await asyncio.to_thread(self.repository.cancel_lesson, user_id, lesson_id)
 
+    async def move_lesson(self, user_id, original, new_date, new_time, operation_id,
+                          approved_conflicts=()):
+        return await asyncio.to_thread(self.repository.move_lesson, user_id, original,
+                                       new_date, new_time, operation_id, approved_conflicts, self.now)
+
     async def delete_user_data(self, user_id):
         return await asyncio.to_thread(self.repository.delete_user_data, user_id)
 
-    async def find_overlapping_lessons(self, user_id, data):
+    async def find_overlapping_lessons(self, user_id, data, exclude_id=None):
         start = datetime.fromisoformat(f"{data['date']}T{data['time']}")
         end = start + timedelta(minutes=data['duration'])
         overlapping = []
         for lesson in await self.list_lessons(user_id):
+            if lesson['id'] == exclude_id:
+                continue
             other_start = datetime.fromisoformat(f"{lesson['date']}T{lesson['time']}")
             other_end = other_start + timedelta(minutes=lesson['duration'])
             if start < other_end and other_start < end:

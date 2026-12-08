@@ -12,6 +12,7 @@ from bot.sqlite_storage import LessonStorage, StorageError
 from bot.storage_middleware import StorageErrorsMiddleware
 from bot.settings_handlers import create_settings_router
 from bot.free_time_handlers import create_free_time_router
+from bot.move_handlers import create_move_router
 from bot.backup_policy import maintain_backups, cleanup_backups
 from bot.privacy_storage import DeletionLedger, PrivacyRepository
 
@@ -25,6 +26,7 @@ def create_dispatcher(service):
     dp.callback_query.outer_middleware(StorageErrorsMiddleware())
     dp.include_router(create_settings_router())
     dp.include_router(create_free_time_router())
+    dp.include_router(create_move_router())
     dp.include_router(create_router())
     return dp
 
@@ -70,6 +72,7 @@ async def run():
             BotCommand(command='cancel', description='Отменить занятие'),
             BotCommand(command='settings', description='Настройки'),
             BotCommand(command='free', description='Найти свободное время'),
+            BotCommand(command='move', description='Перенести занятие'),
         ])
         await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
         print('Запускаем бота. Для остановки нажми Ctrl+C.')

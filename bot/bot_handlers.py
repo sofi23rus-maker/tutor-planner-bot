@@ -6,7 +6,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from bot.duration import parse_duration
-from bot.bot_states import AddLesson, ViewSchedule, CancelLesson
+from bot.bot_states import AddLesson, ViewSchedule, CancelLesson, MoveLesson
 from bot.lesson_service import LessonService
 from bot.validators import parse_date, parse_time, StartInPast
 from bot.message_utils import schedule_messages
@@ -16,7 +16,8 @@ async def start_handler(message: Message, state: FSMContext):
     await state.clear()
     await message.answer(
         "Привет! Я бот для расписания индивидуальных занятий.\n"
-        "Здесь можно будет добавлять, просматривать и отменять занятия."
+        "Здесь можно добавлять, просматривать, переносить и отменять занятия, "
+        "а также находить свободное время."
     )
 
 
@@ -229,9 +230,10 @@ async def confirm_overlap_handler(message: Message, state: FSMContext, service: 
 async def day_handler(message: Message, state: FSMContext):
     current_state = await state.get_state()
     return_to_cancel = current_state == CancelLesson.lesson_id.state
+    return_to_move = current_state == MoveLesson.lesson_id.state
 
     await state.clear()
-    await state.update_data(return_to_cancel=return_to_cancel)
+    await state.update_data(return_to_cancel=return_to_cancel, return_to_move=return_to_move)
     await state.set_state(ViewSchedule.date)
 
     await message.answer(
@@ -257,15 +259,18 @@ async def schedule_date_handler(message: Message, state: FSMContext, service: Le
     display_date = selected_date.strftime("%d.%m.%Y")
     data = await state.get_data()
     return_to_cancel = data.get("return_to_cancel", False)
+    return_to_move = data.get("return_to_move", False)
 
     await state.clear()
     if return_to_cancel:
         await state.set_state(CancelLesson.lesson_id)
+    elif return_to_move:
+        await state.set_state(MoveLesson.lesson_id)
 
     if not day_lessons:
         suggestion = (
             "\nВыберите другую дату через /day или найдите занятие через /week или /all."
-            if return_to_cancel else ""
+            if return_to_cancel or return_to_move else ""
         )
         await message.answer(f"На {display_date} занятий нет.{suggestion}")
     else:
@@ -274,6 +279,8 @@ async def schedule_date_handler(message: Message, state: FSMContext, service: Le
                 "После просмотра расписания отправьте номер "
                 "занятия, которое хотите отменить."
             )
+        elif return_to_move:
+            await message.answer('После просмотра расписания отправьте номер занятия, которое хотите перенести.')
         blocks = [f"Расписание на {display_date}:"]
         for lesson in day_lessons:
             blocks.append(
@@ -294,6 +301,8 @@ async def week_handler(message: Message, state: FSMContext, service: LessonServi
             "После просмотра расписания отправьте номер "
             "занятия, которое хотите отменить."
         )
+    elif current_state == MoveLesson.lesson_id.state:
+        await message.answer('После просмотра расписания отправьте номер занятия, которое хотите перенести.')
     else:
         await state.clear()
 
@@ -341,6 +350,8 @@ async def all_lessons_handler(message: Message, state: FSMContext, service: Less
             "После просмотра расписания отправьте номер "
             "занятия, которое хотите отменить."
         )
+    elif current_state == MoveLesson.lesson_id.state:
+        await message.answer('После просмотра расписания отправьте номер занятия, которое хотите перенести.')
     else:
         await state.clear()
 

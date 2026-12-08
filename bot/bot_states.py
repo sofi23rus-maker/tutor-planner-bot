@@ -29,3 +29,10 @@ class FindFreeTime(StatesGroup):
     duration = State()
     start = State()
     end = State()
+
+
+class MoveLesson(StatesGroup):
+    lesson_id = State()
+    date = State()
+    time = State()
+    confirm = State()

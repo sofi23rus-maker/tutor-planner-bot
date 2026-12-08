@@ -240,4 +240,7 @@ class LessonStorage:
             raise StorageError('Cannot create backup') from exc
         finally:
             if temporary is not None and temporary.exists():
-                temporary.unlink()
+                try:
+                    temporary.unlink()
+                except OSError as exc:
+                    raise StorageError('Temporary backup cleanup failed') from exc

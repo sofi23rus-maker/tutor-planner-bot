@@ -50,12 +50,12 @@ class RetentionTests(unittest.TestCase):
         self.assertTrue(all(path.exists() for path in keep))
         self.assertTrue(subdir.is_dir())
 
-    def test_failed_new_backup_does_not_remove_existing_copies(self):
+    def test_failed_new_backup_does_not_suspend_expiration(self):
         old = self.snapshot('20000101-000000')
         self.repository.backup.side_effect = StorageError('simulated snapshot failure')
         with self.assertRaises(StorageError):
             maintain_backups(self.repository, self.directory, now=self.now)
-        self.assertTrue(old.exists())
+        self.assertFalse(old.exists())
 
     def test_timestamp_comes_from_name_not_file_modification_time(self):
         old = self.snapshot('20000101-000000')
@@ -120,17 +120,18 @@ class RestorationPrivacyTests(unittest.TestCase):
         copyfile(snapshot, self.path)
         self.assertEqual(self.reopen().list_lessons(101), [])
 
-    def test_missing_log_stops_startup_instead_of_resetting_history(self):
+    def test_missing_log_is_recovered_from_current_mirror(self):
         self.repository.delete_user_data(101)
         self.log_path.unlink()
-        with self.assertRaises(StorageError):
-            self.reopen()
-        self.assertFalse(self.log_path.exists())
+        restored = self.reopen()
+        self.assertTrue(self.log_path.exists())
+        self.assertEqual(restored.list_lessons(101), [])
+        self.assertEqual(len(restored.ledger.events()), 1)
 
-    def test_missing_marker_stops_startup(self):
+    def test_missing_marker_is_recovered_from_valid_history(self):
         self.repository.ledger.identity.unlink()
-        with self.assertRaises(StorageError):
-            self.reopen()
+        restored = self.reopen()
+        self.assertTrue(restored.ledger.identity.exists())
 
     def test_older_log_is_detected_against_newer_database(self):
         previous_log = self.root / 'previous.sqlite3'

@@ -7,3 +7,4 @@ lessons.json
 *.sqlite3-wal
 *.sqlite3-shm
 codex_files/data/
+codex_files/access_audit/

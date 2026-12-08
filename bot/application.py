@@ -1,5 +1,6 @@
 """Composition and lifecycle. Importing this module does not read configuration."""
 import asyncio
+import time
 from contextlib import suppress
 from aiogram import Bot, Dispatcher, F
 from aiogram.fsm.storage.memory import SimpleEventIsolation
@@ -10,7 +11,7 @@ from bot.lesson_service import LessonService
 from bot.sqlite_storage import LessonStorage, StorageError
 from bot.storage_middleware import StorageErrorsMiddleware
 from bot.settings_handlers import create_settings_router
-from bot.backup_policy import maintain_backups
+from bot.backup_policy import maintain_backups, cleanup_backups
 from bot.privacy_storage import DeletionLedger, PrivacyRepository
 
 
@@ -26,11 +27,17 @@ def create_dispatcher(service):
     return dp
 
 
-async def automatic_backups(repository, directory):
+async def automatic_backups(repository, directory, clock=None):
+    clock = clock or time.monotonic
+    next_snapshot = clock() + 24 * 60 * 60
     while True:
-        await asyncio.sleep(24 * 60 * 60)
+        await asyncio.sleep(60 * 60)
         try:
-            await asyncio.to_thread(maintain_backups, repository, directory)
+            if clock() >= next_snapshot:
+                await asyncio.to_thread(maintain_backups, repository, directory)
+                next_snapshot = clock() + 24 * 60 * 60
+            else:
+                await asyncio.to_thread(cleanup_backups, directory)
         except StorageError:
             print('Не удалось создать или очистить резервные копии. Проверьте доступ к диску.')
 

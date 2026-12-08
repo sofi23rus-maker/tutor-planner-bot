@@ -11,6 +11,31 @@ from bot.lesson_service import LessonService
 from bot.validators import parse_date, parse_time, StartInPast
 
 
+def schedule_messages(blocks):
+    """Pack entries, keeping each message within 4000 UTF-16 code units."""
+    current = ""
+    for block in blocks:
+        candidate = current + ("\n\n" if current else "") + block
+        if len(candidate.encode("utf-16-le")) // 2 <= 4000:
+            current = candidate
+            continue
+        if current:
+            yield current
+        # A single entry can be long too; never cut a Unicode character.
+        current = ""
+        units = 0
+        for char in block:
+            width = 2 if ord(char) > 0xFFFF else 1
+            if units + width > 4000:
+                yield current
+                current = ""
+                units = 0
+            current += char
+            units += width
+    if current:
+        yield current
+
+
 async def start_handler(message: Message, state: FSMContext):
     await state.clear()
     await message.answer(
@@ -254,28 +279,35 @@ async def schedule_date_handler(message: Message, state: FSMContext, service: Le
     day_lessons = await service.day_lessons(message.from_user.id, selected_date)
 
     display_date = selected_date.strftime("%d.%m.%Y")
+    data = await state.get_data()
+    return_to_cancel = data.get("return_to_cancel", False)
+
+    await state.clear()
+    if return_to_cancel:
+        await state.set_state(CancelLesson.lesson_id)
 
     if not day_lessons:
-        await message.answer(f"На {display_date} занятий нет.")
+        suggestion = (
+            "\nВыберите другую дату через /day или найдите занятие через /week или /all."
+            if return_to_cancel else ""
+        )
+        await message.answer(f"На {display_date} занятий нет.{suggestion}")
     else:
-        await message.answer(f"Расписание на {display_date}:")
-
-        for lesson in day_lessons:
+        if return_to_cancel:
             await message.answer(
+                "После просмотра расписания отправьте номер "
+                "занятия, которое хотите отменить."
+            )
+        blocks = [f"Расписание на {display_date}:"]
+        for lesson in day_lessons:
+            blocks.append(
                 f"№ {lesson['id']} · {lesson['time']}\n"
                 f"Ученик: {lesson['student']}\n"
                 f"Предмет: {lesson['subject']}\n"
                 f"Продолжительность: {lesson['duration']} мин."
             )
-
-    data = await state.get_data()
-    return_to_cancel = data.get("return_to_cancel", False)
-
-    await state.clear()
-
-    if return_to_cancel:
-        await state.set_state(CancelLesson.lesson_id)
-        await message.answer("Введите номер занятия, которое хотите отменить:")
+        for text in schedule_messages(blocks):
+            await message.answer(text)
 
 
 async def week_handler(message: Message, state: FSMContext, service: LessonService):

@@ -65,10 +65,48 @@ class BotSQLiteTests(unittest.IsolatedAsyncioTestCase):
         await self.add()
         await self.call('cancel_handler', '/cancel')
         await self.call('day_handler', '/day')
+        self.message.answer.reset_mock()
         await self.call('schedule_date_handler', '10.01.2030')
+        self.assertEqual(self.message.answer.await_count, 2)
+        result = self.message.answer.call_args.args[0]
+        self.assertIn('Synthetic', result)
+        self.assertIn('Расписание на 10.01.2030:', result)
+        self.assertNotIn('Введите номер', result)
+        self.assertEqual(self.message.answer.call_args_list[0].args[0],
+                         'После просмотра расписания отправьте номер занятия, которое хотите отменить.')
         self.assertEqual(await self.state.get_state(), self.ns['CancelLesson'].lesson_id.state)
         await self.call('cancel_lesson_handler', '1')
         self.assertEqual(self.repository.list_lessons(101), [])
+        await self.call('cancel_handler', '/cancel')
+        await self.call('day_handler', '/day')
+        self.message.answer.reset_mock()
+        await self.call('schedule_date_handler', '10.01.2030')
+        self.assertEqual(self.message.answer.await_count, 1)
+        self.assertIn('занятий нет.', self.message.answer.call_args.args[0])
+        self.assertIn('Выберите другую дату через /day', self.message.answer.call_args.args[0])
+        self.assertNotIn('Введите номер', self.message.answer.call_args.args[0])
+        self.assertEqual(await self.state.get_state(), self.ns['CancelLesson'].lesson_id.state)
+
+    async def test_long_day_is_split_without_losing_entries(self):
+        for index in range(45):
+            self.repository.add_lesson(101, dict(student=f'Student {index} ' + '😀' * 100,
+                subject='Math', date='2030-01-10', time='15:00', duration=60), f'long-{index}')
+        await self.call('cancel_handler', '/cancel')
+        await self.call('day_handler', '/day')
+        self.message.answer.reset_mock()
+        await self.call('schedule_date_handler', '10.01.2030')
+        replies = [call.args[0] for call in self.message.answer.call_args_list]
+        self.assertGreater(len(replies), 2)
+        self.assertTrue(all(0 < len(text.encode('utf-16-le')) // 2 <= 4000 for text in replies))
+        joined = '\n'.join(replies[1:])
+        for index in range(45):
+            self.assertEqual(joined.count(f'Student {index} '), 1)
+        self.assertEqual(replies[0],
+                         'После просмотра расписания отправьте номер занятия, которое хотите отменить.')
+        oversized = '😀' * 5000
+        parts = list(bot_handlers.schedule_messages([oversized]))
+        self.assertEqual(''.join(parts), oversized)
+        self.assertTrue(all(len(part.encode('utf-16-le')) // 2 <= 4000 for part in parts))
 
     async def test_users_records_are_not_shown_or_cancelled(self):
         data = dict(student='OTHER_PRIVATE_STUDENT', subject='Math', date='2030-01-10', time='15:00', duration=60)

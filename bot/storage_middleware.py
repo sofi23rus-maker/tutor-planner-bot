@@ -1,7 +1,7 @@
 """Storage failures are reported without exposing database contents."""
 import logging
 from aiogram import BaseMiddleware
-from codex_files.sqlite_storage import StorageError
+from bot.sqlite_storage import StorageError
 
 
 class StorageErrorsMiddleware(BaseMiddleware):

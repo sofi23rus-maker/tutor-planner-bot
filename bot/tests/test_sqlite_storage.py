@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from shutil import copyfile
 
-from codex_files.sqlite_storage import LessonStorage, OperationConflict, StorageError
+from bot.sqlite_storage import LessonStorage, OperationConflict, StorageError
 
 
 class SQLiteStorageTests(unittest.TestCase):

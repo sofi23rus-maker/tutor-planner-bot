@@ -16,15 +16,15 @@ if not exist ".venv\Scripts\python.exe" (
     exit /b 1
 )
 
-if not exist "main.py" (
-    echo ERROR: main.py was not found.
+if not exist "bot\main.py" (
+    echo ERROR: bot\main.py was not found.
     pause
     exit /b 1
 )
 
 echo Starting the bot. Keep this window open.
 echo Press Ctrl+C to stop the bot.
-".venv\Scripts\python.exe" "main.py"
+".venv\Scripts\python.exe" -m bot.main
 
 echo.
 echo The bot has stopped. If an error occurred, it is shown above.

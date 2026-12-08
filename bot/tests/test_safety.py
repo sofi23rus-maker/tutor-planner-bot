@@ -1,36 +1,20 @@
-"""Offline regression tests. Never import main, read .env or open lessons.json."""
-import ast
-import asyncio
-import uuid
+"""Offline regression tests using explicit dependency injection, no configuration."""
 import unittest
 from datetime import datetime
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from aiogram import Dispatcher, F
 from aiogram.fsm.storage.memory import SimpleEventIsolation
-
-
-SOURCE = Path(__file__).resolve().parents[2] / "main.py"
+from bot.application import create_dispatcher
+from bot.bot_handlers import finish_add_lesson
+from bot.bot_states import AddLesson
+from bot.lesson_service import LessonService
 
 
 def load_saving_function():
-    tree = ast.parse(SOURCE.read_text(encoding="utf-8-sig"))
-    function = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef)
-                    and n.name == "finish_add_lesson")
-    clock = Mock()
-    clock.fromisoformat = datetime.fromisoformat
-    clock.now.return_value = datetime(2030, 1, 10, 12, 0)
-    namespace = {
-        "datetime": clock, "Message": object, "FSMContext": object,
-        "AddLesson": SimpleNamespace(date="new_date"),
-        "storage": SimpleNamespace(add_lesson=Mock(return_value=1)),
-        "asyncio": asyncio, "uuid": uuid,
-    }
-    # Execute only this function definition; no module startup or configuration.
-    exec(compile(ast.Module(body=[function], type_ignores=[]), str(SOURCE), "exec"), namespace)
-    return namespace
+    repository = SimpleNamespace(add_lesson=Mock(return_value=1))
+    service = LessonService(repository, clock=lambda: datetime(2030, 1, 10, 12, 0))
+    return {'finish_add_lesson': finish_add_lesson, 'storage': repository, 'service': service}
 
 
 class SavingSafetyTests(unittest.IsolatedAsyncioTestCase):
@@ -43,7 +27,7 @@ class SavingSafetyTests(unittest.IsolatedAsyncioTestCase):
         self.message = SimpleNamespace(from_user=SimpleNamespace(id=101), answer=AsyncMock())
 
     async def save(self):
-        await self.ns["finish_add_lesson"](self.message, self.state)
+        await self.ns["finish_add_lesson"](self.message, self.state, self.ns['service'])
 
     async def test_future_lesson_saved_and_state_cleared(self):
         await self.save()
@@ -56,7 +40,7 @@ class SavingSafetyTests(unittest.IsolatedAsyncioTestCase):
         self.data["time"] = "11:59"
         await self.save()
         self.ns["storage"].add_lesson.assert_not_called()
-        self.state.set_state.assert_awaited_once_with("new_date")
+        self.state.set_state.assert_awaited_once_with(AddLesson.date)
 
     async def test_start_exactly_now_rejected(self):
         self.data["time"] = "12:00"
@@ -81,17 +65,7 @@ class SavingSafetyTests(unittest.IsolatedAsyncioTestCase):
 
 class DispatcherSafetyTests(unittest.TestCase):
     def test_actual_dispatcher_configuration(self):
-        tree = ast.parse(SOURCE.read_text(encoding="utf-8-sig"))
-        nodes = []
-        for node in tree.body:
-            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "dp" for t in node.targets):
-                nodes.append(node)
-            if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
-                if ast.unparse(node.value.func) == "dp.message.filter":
-                    nodes.append(node)
-        namespace = {"Dispatcher": Dispatcher, "F": F, "SimpleEventIsolation": SimpleEventIsolation}
-        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(SOURCE), "exec"), namespace)
-        dp = namespace["dp"]
+        dp = create_dispatcher(SimpleNamespace())
         self.assertIsInstance(dp.fsm.events_isolation, SimpleEventIsolation)
         filters = dp.message._handler.filters
         self.assertTrue(filters)

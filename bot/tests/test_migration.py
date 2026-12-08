@@ -2,10 +2,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from codex_files.migrate_to_sqlite import migrate, check_records, print_report, safe_error
+from bot.migrate_to_sqlite import migrate, check_records, print_report, safe_error
 from contextlib import redirect_stdout
 from io import StringIO
-from codex_files.sqlite_storage import LessonStorage, StorageError
+from bot.sqlite_storage import LessonStorage, StorageError
 
 
 class MigrationTests(unittest.TestCase):

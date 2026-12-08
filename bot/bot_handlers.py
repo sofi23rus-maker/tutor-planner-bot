@@ -1,71 +1,16 @@
-import asyncio
-import os
+"""Telegram presentation and FSM transitions; repository access lives in the service."""
 import uuid
-from contextlib import suppress
-from pathlib import Path
 from datetime import datetime, timedelta
-
-from aiogram import Bot, Dispatcher, F
+from aiogram import Router, F
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.fsm.state import State, StatesGroup
-from aiogram.fsm.storage.memory import SimpleEventIsolation
-from aiogram.types import BotCommand, MenuButtonCommands, Message
-from dotenv import load_dotenv
-from duration import parse_duration
-from codex_files.sqlite_storage import LessonStorage, StorageError
-from codex_files.storage_middleware import StorageErrorsMiddleware
-
-load_dotenv(dotenv_path=".env")
-
-dp = Dispatcher(events_isolation=SimpleEventIsolation())
-# Расписание доступно только в личной переписке с ботом.
-dp.message.filter(F.chat.type == "private")
-dp.message.outer_middleware(StorageErrorsMiddleware())
-
-DATABASE = Path(__file__).resolve().parent / "codex_files" / "data" / "lessons.sqlite3"
-storage = LessonStorage(DATABASE)
+from aiogram.types import Message
+from bot.duration import parse_duration
+from bot.bot_states import AddLesson, ViewSchedule, CancelLesson
+from bot.lesson_service import LessonService
+from bot.validators import parse_date, parse_time, StartInPast
 
 
-async def load_user_lessons(user_id):
-    return await asyncio.to_thread(storage.list_lessons, user_id)
-
-
-async def find_overlapping_lessons(user_id, data):
-    new_start = datetime.fromisoformat(f"{data['date']}T{data['time']}")
-    new_end = new_start + timedelta(minutes=data["duration"])
-
-    lessons = await load_user_lessons(user_id)
-    overlapping = []
-
-    for lesson in lessons:
-        lesson_start = datetime.fromisoformat(f"{lesson['date']}T{lesson['time']}")
-        lesson_end = lesson_start + timedelta(minutes=lesson["duration"])
-
-        if new_start < lesson_end and lesson_start < new_end:
-            overlapping.append(lesson)
-
-    return overlapping
-
-
-class AddLesson(StatesGroup):
-    student = State()
-    subject = State()
-    date = State()
-    time = State()
-    duration = State()
-    confirm_overlap = State()
-
-
-class ViewSchedule(StatesGroup):
-    date = State()
-
-
-class CancelLesson(StatesGroup):
-    lesson_id = State()
-
-
-@dp.message(CommandStart())
 async def start_handler(message: Message):
     await message.answer(
         "Привет! Я бот для расписания индивидуальных занятий.\n"
@@ -73,7 +18,6 @@ async def start_handler(message: Message):
     )
 
 
-@dp.message(Command("add"))
 async def add_lesson_handler(message: Message, state: FSMContext):
     await state.clear()
     await state.update_data(operation_id=uuid.uuid4().hex)
@@ -81,7 +25,6 @@ async def add_lesson_handler(message: Message, state: FSMContext):
     await message.answer("Введите имя ученика")
 
 
-@dp.message(AddLesson.student, ~F.text.startswith("/"))
 async def student_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Введите имя ученика текстом:")
@@ -102,14 +45,13 @@ async def student_handler(message: Message, state: FSMContext):
     await message.answer("Введите предмет:")
 
 
-@dp.message(AddLesson.subject, ~F.text.startswith("/"))
 async def subject_handler(message: Message, state: FSMContext):
     if not message.text:
         await message.answer("Введите предмет текстом")
         return
     subject = message.text.strip()
     if not subject:
-        await message.answer("Предмет не должет быть пустым. Введите предмет:")
+        await message.answer("Предмет не должен быть пустым. Введите предмет:")
         return
     if len(subject) > 200:
         await message.answer("Введите предмет не длиннее 200 символов:")
@@ -119,25 +61,20 @@ async def subject_handler(message: Message, state: FSMContext):
     await message.answer("Введите дату занятия")
 
 
-@dp.message(AddLesson.date, ~F.text.startswith("/"))
-async def date_handler(message: Message, state: FSMContext):
+async def date_handler(message: Message, state: FSMContext, service: LessonService):
     if not message.text:
         await message.answer("Введите дату текстом, например 30.12.2026:")
         return
 
-    date_text = message.text.strip()
-    if date_text.count(".") == 1:
-        date_text = f"{date_text}.{datetime.now().year}"
-
     try:
-        lesson_date = datetime.strptime(date_text, "%d.%m.%Y").date()
+        lesson_date = parse_date(message.text, service.now().year)
     except ValueError:
         await message.answer(
             "Некорректная дата. Введите существующую дату "
             "в формате ДД.ММ.ГГГГ, например 30.12.2026:"
         )
         return
-    if lesson_date < datetime.now().date():
+    if lesson_date < service.now().date():
         await message.answer(
             "Нельзя добавить занятие на прошедшую дату. "
             "Введите сегодняшнюю или будущую дату в формате ДД.ММ.ГГГГ:"
@@ -149,18 +86,13 @@ async def date_handler(message: Message, state: FSMContext):
     await message.answer("Введите время начала занятия")
 
 
-@dp.message(AddLesson.time, ~F.text.startswith("/"))
-async def time_handler(message: Message, state: FSMContext):
+async def time_handler(message: Message, state: FSMContext, service: LessonService):
     if not message.text:
         await message.answer("Введите время текстом, например 15:30:")
         return
 
-    time_text = message.text.strip().replace(".", ":")
-    if time_text.isdigit():
-        time_text += ":00"
-
     try:
-        lesson_time = datetime.strptime(time_text, "%H:%M").time()
+        lesson_time = parse_time(message.text)
     except ValueError:
         await message.answer(
             "Некорректное время. Введите время " "в формате ЧЧ:ММ, например 15:30:"
@@ -171,7 +103,7 @@ async def time_handler(message: Message, state: FSMContext):
     lesson_date = datetime.fromisoformat(data["date"]).date()
     lesson_start = datetime.combine(lesson_date, lesson_time)
 
-    if lesson_start <= datetime.now():
+    if lesson_start <= service.now():
         await state.set_state(AddLesson.date)
         await message.answer(
             "Указанное начало занятия уже прошло. "
@@ -187,15 +119,20 @@ async def time_handler(message: Message, state: FSMContext):
     )
 
 
-async def finish_add_lesson(message: Message, state: FSMContext):
+async def finish_add_lesson(message: Message, state: FSMContext, service: LessonService):
     data = await state.get_data()
     # Повторный ответ не должен создавать ещё одну запись после завершения диалога.
     required_fields = {"student", "subject", "date", "time", "duration"}
     if not required_fields.issubset(data):
         return
 
-    lesson_start = datetime.fromisoformat(f"{data['date']}T{data['time']}")
-    if lesson_start <= datetime.now():
+    operation_id = data.get("operation_id")
+    if not operation_id:
+        operation_id = uuid.uuid4().hex
+        await state.update_data(operation_id=operation_id)
+    try:
+        lesson_id = await service.add_lesson(message.from_user.id, data, operation_id)
+    except StartInPast:
         await state.set_state(AddLesson.date)
         await message.answer(
             "Пока вы вводили данные, указанное время уже прошло. "
@@ -203,13 +140,6 @@ async def finish_add_lesson(message: Message, state: FSMContext):
         )
         return
 
-    operation_id = data.get("operation_id")
-    if not operation_id:
-        operation_id = uuid.uuid4().hex
-        await state.update_data(operation_id=operation_id)
-    lesson_id = await asyncio.to_thread(
-        storage.add_lesson, message.from_user.id, data, operation_id
-    )
     # Запись уже сохранена: сбой отправки ответа не должен повторять добавление.
     await state.clear()
 
@@ -225,8 +155,7 @@ async def finish_add_lesson(message: Message, state: FSMContext):
     )
 
 
-@dp.message(AddLesson.duration, ~F.text.startswith("/"))
-async def duration_handler(message: Message, state: FSMContext):
+async def duration_handler(message: Message, state: FSMContext, service: LessonService):
     if not message.text:
         await message.answer(
             "Введите продолжительность текстом, " "например 60 минут или 1,5 часа:"
@@ -246,7 +175,7 @@ async def duration_handler(message: Message, state: FSMContext):
     await state.update_data(duration=minutes)
     data = await state.get_data()
 
-    overlapping = await find_overlapping_lessons(
+    overlapping = await service.find_overlapping_lessons(
         message.from_user.id,
         data,
     )
@@ -271,11 +200,10 @@ async def duration_handler(message: Message, state: FSMContext):
         )
         return
 
-    await finish_add_lesson(message, state)
+    await finish_add_lesson(message, state, service)
 
 
-@dp.message(AddLesson.confirm_overlap, ~F.text.startswith("/"))
-async def confirm_overlap_handler(message: Message, state: FSMContext):
+async def confirm_overlap_handler(message: Message, state: FSMContext, service: LessonService):
     if not message.text:
         await message.answer("Ответьте текстом: «Да» или «Нет».")
         return
@@ -283,7 +211,7 @@ async def confirm_overlap_handler(message: Message, state: FSMContext):
     answer = message.text.strip().lower()
 
     if answer == "да":
-        await finish_add_lesson(message, state)
+        await finish_add_lesson(message, state, service)
 
     elif answer == "нет":
         await state.set_state(AddLesson.date)
@@ -296,7 +224,6 @@ async def confirm_overlap_handler(message: Message, state: FSMContext):
         await message.answer("Не удалось распознать ответ. Напишите «Да» или «Нет».")
 
 
-@dp.message(Command("day"))
 async def day_handler(message: Message, state: FSMContext):
     current_state = await state.get_state()
     return_to_cancel = current_state == CancelLesson.lesson_id.state
@@ -310,30 +237,20 @@ async def day_handler(message: Message, state: FSMContext):
     )
 
 
-@dp.message(ViewSchedule.date, ~F.text.startswith("/"))
-async def schedule_date_handler(message: Message, state: FSMContext):
+async def schedule_date_handler(message: Message, state: FSMContext, service: LessonService):
     if not message.text:
         await message.answer("Введите дату текстом, например 12.12.2026:")
         return
 
-    date_text = message.text.strip()
-    if date_text.count(".") == 1:
-        date_text = f"{date_text}.{datetime.now().year}"
     try:
-        selected_date = datetime.strptime(date_text, "%d.%m.%Y").date()
+        selected_date = parse_date(message.text, service.now().year)
     except ValueError:
         await message.answer(
             "Некорректная дата. Введите существующую дату " "в формате ДД.ММ.ГГГГ:"
         )
         return
 
-    lessons = await load_user_lessons(message.from_user.id)
-
-    day_lessons = [
-        lesson for lesson in lessons if lesson["date"] == selected_date.isoformat()
-    ]
-
-    day_lessons.sort(key=lambda lesson: lesson["time"])
+    day_lessons = await service.day_lessons(message.from_user.id, selected_date)
 
     display_date = selected_date.strftime("%d.%m.%Y")
 
@@ -360,8 +277,7 @@ async def schedule_date_handler(message: Message, state: FSMContext):
         await message.answer("Введите номер занятия, которое хотите отменить:")
 
 
-@dp.message(Command("week"))
-async def week_handler(message: Message, state: FSMContext):
+async def week_handler(message: Message, state: FSMContext, service: LessonService):
     current_state = await state.get_state()
 
     if current_state == CancelLesson.lesson_id.state:
@@ -372,18 +288,10 @@ async def week_handler(message: Message, state: FSMContext):
     else:
         await state.clear()
 
-    today = datetime.now().date()
+    today = service.now().date()
     end_date = today + timedelta(days=7)
 
-    lessons = await load_user_lessons(message.from_user.id)
-
-    week_lessons = [
-        lesson
-        for lesson in lessons
-        if today.isoformat() <= lesson["date"] < end_date.isoformat()
-    ]
-
-    week_lessons.sort(key=lambda lesson: (lesson["date"], lesson["time"]))
+    week_lessons = await service.week_lessons(message.from_user.id, today)
 
     last_day = end_date - timedelta(days=1)
 
@@ -407,7 +315,6 @@ async def week_handler(message: Message, state: FSMContext):
         )
 
 
-@dp.message(Command("cancel"))
 async def cancel_handler(message: Message, state: FSMContext):
     await state.clear()
     await state.set_state(CancelLesson.lesson_id)
@@ -417,8 +324,7 @@ async def cancel_handler(message: Message, state: FSMContext):
     )
 
 
-@dp.message(Command("all"))
-async def all_lessons_handler(message: Message, state: FSMContext):
+async def all_lessons_handler(message: Message, state: FSMContext, service: LessonService):
     current_state = await state.get_state()
 
     if current_state == CancelLesson.lesson_id.state:
@@ -429,7 +335,7 @@ async def all_lessons_handler(message: Message, state: FSMContext):
     else:
         await state.clear()
 
-    lessons = await load_user_lessons(message.from_user.id)
+    lessons = await service.list_lessons(message.from_user.id)
     lessons.sort(key=lambda lesson: (lesson["date"], lesson["time"]))
 
     if not lessons:
@@ -449,8 +355,7 @@ async def all_lessons_handler(message: Message, state: FSMContext):
         )
 
 
-@dp.message(CancelLesson.lesson_id, ~F.text.startswith("/"))
-async def cancel_lesson_handler(message: Message, state: FSMContext):
+async def cancel_lesson_handler(message: Message, state: FSMContext, service: LessonService):
     if not message.text:
         await message.answer("Введите номер занятия текстом:")
         return
@@ -467,9 +372,7 @@ async def cancel_lesson_handler(message: Message, state: FSMContext):
         await message.answer("Введите номер больше нуля:")
         return
 
-    cancelled = await asyncio.to_thread(
-        storage.cancel_lesson, message.from_user.id, lesson_id
-    )
+    cancelled = await service.cancel_lesson(message.from_user.id, lesson_id)
     if not cancelled:
         await message.answer(
             "Занятие с таким номером не найдено. "
@@ -481,54 +384,20 @@ async def cancel_lesson_handler(message: Message, state: FSMContext):
     await message.answer(f"Занятие № {lesson_id} отменено.")
 
 
-async def automatic_backups():
-    while True:
-        await asyncio.sleep(24 * 60 * 60)
-        try:
-            await asyncio.to_thread(storage.backup, DATABASE.parent / "backups")
-        except StorageError:
-            print("Не удалось создать резервную копию. Проверьте доступ к диску.")
-
-
-async def main():
-    if not DATABASE.exists():
-        print("Сначала выполните перенос: .\\.venv\\Scripts\\python.exe codex_files\\migrate_to_sqlite.py")
-        return
-    try:
-        await asyncio.to_thread(storage.initialize)
-        await asyncio.to_thread(storage.backup, DATABASE.parent / "backups")
-    except StorageError:
-        print("База или резервная копия недоступна. Бот не запущен; данные не сбрасывались.")
-        return
-    token = os.getenv("BOT_TOKEN")
-
-    if not token:
-        print("Токен не найден. Проверь файл .env.")
-        return
-
-    bot = Bot(token=token)
-    await bot.set_my_commands(
-        [
-            BotCommand(command="start", description="Описание бота и помощь"),
-            BotCommand(command="add", description="Добавить занятие"),
-            BotCommand(command="day", description="Расписание на выбранный день"),
-            BotCommand(command="week", description="Расписание на семь дней"),
-            BotCommand(command="all", description="Все сохранённые занятия"),
-            BotCommand(command="cancel", description="Отменить занятие"),
-        ]
-    )
-
-    await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
-
-    print("Запускаем бота. Для остановки нажми Ctrl+C.")
-    backup_task = asyncio.create_task(automatic_backups())
-    try:
-        await dp.start_polling(bot)
-    finally:
-        backup_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await backup_task
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
+def create_router():
+    router = Router(name="lessons")
+    router.message.register(start_handler, CommandStart())
+    router.message.register(add_lesson_handler, Command("add"))
+    for callback, state in (
+        (student_handler, AddLesson.student), (subject_handler, AddLesson.subject),
+        (date_handler, AddLesson.date), (time_handler, AddLesson.time),
+        (duration_handler, AddLesson.duration), (confirm_overlap_handler, AddLesson.confirm_overlap),
+    ):
+        router.message.register(callback, state, ~F.text.startswith("/"))
+    router.message.register(day_handler, Command("day"))
+    router.message.register(schedule_date_handler, ViewSchedule.date, ~F.text.startswith("/"))
+    router.message.register(week_handler, Command("week"))
+    router.message.register(cancel_handler, Command("cancel"))
+    router.message.register(all_lessons_handler, Command("all"))
+    router.message.register(cancel_lesson_handler, CancelLesson.lesson_id, ~F.text.startswith("/"))
+    return router

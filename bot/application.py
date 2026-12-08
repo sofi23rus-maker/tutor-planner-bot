@@ -70,9 +70,9 @@ async def run():
             BotCommand(command='week', description='Расписание на семь дней'),
             BotCommand(command='all', description='Все сохранённые занятия'),
             BotCommand(command='cancel', description='Отменить занятие'),
-            BotCommand(command='settings', description='Настройки'),
             BotCommand(command='free', description='Найти свободное время'),
             BotCommand(command='move', description='Перенести занятие'),
+            BotCommand(command='settings', description='Настройки'),
         ])
         await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
         print('Запускаем бота. Для остановки нажми Ctrl+C.')

@@ -22,3 +22,10 @@ class CancelLesson(StatesGroup):
 class Settings(StatesGroup):
     menu = State()
     confirm_delete = State()
+
+
+class FindFreeTime(StatesGroup):
+    date = State()
+    duration = State()
+    start = State()
+    end = State()

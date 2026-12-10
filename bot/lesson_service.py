@@ -26,7 +26,8 @@ class LessonService:
 
     async def add_lesson(self, user_id, data, operation_id):
         require_future(data, self.now())
-        return await asyncio.to_thread(self.repository.add_lesson, user_id, data, operation_id)
+        return await asyncio.to_thread(self.repository.add_lesson, user_id, data, operation_id,
+                                       clock=self.now)
 
     async def cancel_lesson(self, user_id, lesson_id):
         return await asyncio.to_thread(self.repository.cancel_lesson, user_id, lesson_id)

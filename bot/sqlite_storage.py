@@ -152,12 +152,13 @@ class LessonStorage:
         clean.update(date=data['date'], time=data['time'], duration=data['duration'])
         return clean
 
-    def add_lesson(self, user_id, data, operation_id):
+    def add_lesson(self, user_id, data, operation_id, clock=None):
         """Atomically allocate a personal ID and save once per operation key.
 
         The same key and payload return the original ID, even after cancellation,
         without restoring the cancelled lesson. Different payloads are rejected.
-        Final validation against the current time belongs to the application layer.
+        When supplied by the service, clock is checked after the write lock is
+        acquired. Imports may omit it to preserve historical lesson dates.
         """
         self._user_id(user_id)
         clean = self._lesson(data)
@@ -171,6 +172,8 @@ class LessonStorage:
                 if previous['payload_hash'] != digest:
                     raise OperationConflict('Operation key already used with different data')
                 return previous['lesson_id']
+            if clock is not None:
+                require_future(clean, clock())
             db.execute('INSERT OR IGNORE INTO users(user_id) VALUES (?)', (user_id,))
             db.execute('UPDATE users SET last_lesson_id=last_lesson_id+1 WHERE user_id=?', (user_id,))
             lesson_id = db.execute('SELECT last_lesson_id FROM users WHERE user_id=?', (user_id,)).fetchone()[0]

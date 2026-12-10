@@ -52,10 +52,10 @@ class PrivacyRepository:
             self._apply_deletions()
             return self.repository.list_lessons(user_id)
 
-    def add_lesson(self, user_id, data, operation_id):
+    def add_lesson(self, user_id, data, operation_id, clock=None):
         with self.lock:
             self._apply_deletions()
-            return self.repository.add_lesson(user_id, data, operation_id)
+            return self.repository.add_lesson(user_id, data, operation_id, clock=clock)
 
     def get_lesson(self, user_id, lesson_id):
         with self.lock:

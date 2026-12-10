@@ -149,6 +149,8 @@ class LessonStorage:
             raise ValueError('Date and time must use canonical formats')
         if type(data['duration']) is not int or not 1 <= data['duration'] <= 1440:
             raise ValueError('Invalid duration')
+        # Reject an unrepresentable end before any write or ID allocation.
+        start + timedelta(minutes=data['duration'])
         clean.update(date=data['date'], time=data['time'], duration=data['duration'])
         return clean
 

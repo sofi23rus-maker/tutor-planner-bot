@@ -53,6 +53,31 @@ class BotSQLiteTests(unittest.IsolatedAsyncioTestCase):
         await self.add()
         self.assertEqual(self.repository.list_lessons(101)[0]['id'], 2)
 
+    async def test_calendar_overflow_replies_and_allows_correcting_date(self):
+        for handler, text in [('add_lesson_handler', '/add'), ('student_handler', 'Synthetic'),
+                              ('subject_handler', 'Math'), ('date_handler', '31.12.9999'),
+                              ('time_handler', '23.30'), ('duration_handler', '60')]:
+            await self.call(handler, text)
+        self.assertIn('Введите другую дату', self.message.answer.call_args.args[0])
+        self.assertEqual(await self.state.get_state(), self.ns['AddLesson'].date.state)
+        self.assertEqual(self.repository.list_lessons(101), [])
+        for handler, text in [('date_handler', '31.12.9999'), ('time_handler', '23.30'),
+                              ('duration_handler', '29')]:
+            await self.call(handler, text)
+        lessons = self.repository.list_lessons(101)
+        self.assertEqual(len(lessons), 1)
+        self.assertEqual(lessons[0]['id'], 1)
+        self.assertEqual(lessons[0]['duration'], 29)
+        self.assertIsNone(await self.state.get_state())
+
+    async def test_calendar_overflow_does_not_prevent_starting_new_dialog(self):
+        await self.state.set_state(self.ns['AddLesson'].duration)
+        await self.state.update_data(student='Synthetic', subject='Math',
+                                     date='9999-12-31', time='23:30')
+        await self.call('duration_handler', '60')
+        await self.add()
+        self.assertEqual(len(self.repository.list_lessons(101)), 1)
+
     async def test_overlap_confirmation_saves_once(self):
         await self.add()
         await self.add()

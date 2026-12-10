@@ -26,9 +26,9 @@ class EditRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.sequence = 0
         self.original = self.add()
 
-    def add(self, owner=101, time='10:00', key='original', date='2030-01-11'):
+    def add(self, owner=101, time='10:00', key='original', date='2030-01-11', duration=60):
         number = self.repo.add_lesson(owner, dict(student='Synthetic', subject='Math',
-            date=date, time=time, duration=60), key)
+            date=date, time=time, duration=duration), key)
         return self.repo.get_lesson(owner, number)
 
     async def send(self, text=None, group=False):
@@ -167,10 +167,11 @@ class EditRoutingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_duration_overflow_is_reported_without_change(self):
         self.repo.cancel_lesson(101, 1)
-        late = self.add(time='23:30', key='late', date='9999-12-31')
+        late = self.add(time='23:30', key='late', date='9999-12-31', duration=29)
         for text in ('/edit', str(late['id']), '3', '120'): await self.send(text)
         self.assertEqual(await self.state.get_state(), EditLesson.value.state)
         self.assertIn('календарь', self.answer())
+        self.assertEqual(self.repo.get_lesson(101, late['id']), late)
 
     async def test_date_time_choice_reuses_selected_lesson_and_move_confirmation(self):
         for text in ('/edit', '1', '4'): await self.send(text)

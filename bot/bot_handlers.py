@@ -179,6 +179,16 @@ async def duration_handler(message: Message, state: FSMContext, service: LessonS
     await state.update_data(duration=minutes)
     data = await state.get_data()
 
+    try:
+        datetime.fromisoformat(f"{data['date']}T{data['time']}") + timedelta(minutes=minutes)
+    except OverflowError:
+        await state.set_state(AddLesson.date)
+        await message.answer(
+            "Окончание занятия выходит за поддерживаемый диапазон дат. "
+            "Занятие не сохранено. Введите другую дату занятия:"
+        )
+        return
+
     overlapping = await service.find_overlapping_lessons(
         message.from_user.id,
         data,

@@ -32,6 +32,12 @@ class SQLiteStorageTests(unittest.TestCase):
         self.assertEqual(lessons[0]['student'], 'Тестовый ученик')
         self.assertEqual(lessons[0]['duration'], 60)
 
+    def test_calendar_overflow_does_not_write_or_consume_number(self):
+        with self.assertRaises(OverflowError):
+            self.add(date='9999-12-31', time='23:30', duration=60)
+        self.assertEqual(self.storage.list_lessons(101), [])
+        self.assertEqual(self.add(), 1)
+
     def test_users_have_independent_numbering_and_records(self):
         self.assertEqual(self.add(), 1)
         self.assertEqual(self.add(202), 1)

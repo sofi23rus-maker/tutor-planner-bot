@@ -9,7 +9,7 @@ from bot.duration import parse_duration
 from bot.bot_states import AddLesson, ViewSchedule, CancelLesson, MoveLesson, EditLesson
 from bot.lesson_service import LessonService
 from bot.validators import parse_date, parse_time, StartInPast
-from bot.message_utils import schedule_messages
+from bot.message_utils import schedule_messages, lesson_time_label
 from bot.schedule_pages import show_all_page
 
 
@@ -302,7 +302,7 @@ async def schedule_date_handler(message: Message, state: FSMContext, service: Le
         blocks = [f"Расписание на {display_date}:"]
         for lesson in day_lessons:
             blocks.append(
-                f"№ {lesson['id']} · {lesson['time']}\n"
+                f"№ {lesson['id']} · {lesson_time_label(lesson)}\n"
                 f"Ученик: {lesson['student']}\n"
                 f"Предмет: {lesson['subject']}\n"
                 f"Продолжительность: {lesson['duration']} мин."
@@ -327,11 +327,9 @@ async def week_handler(message: Message, state: FSMContext, service: LessonServi
         await state.clear()
 
     today = service.now().date()
-    end_date = today + timedelta(days=7)
-
     week_lessons = await service.week_lessons(message.from_user.id, today)
 
-    last_day = end_date - timedelta(days=1)
+    last_day = today.fromordinal(min(today.toordinal() + 6, datetime.max.date().toordinal()))
 
     if not week_lessons:
         await message.answer("На ближайшие семь дней занятий нет.")
@@ -343,10 +341,8 @@ async def week_handler(message: Message, state: FSMContext, service: LessonServi
     )
 
     for lesson in week_lessons:
-        display_date = datetime.fromisoformat(lesson["date"]).strftime("%d.%m.%Y")
-
         await message.answer(
-            f"№ {lesson['id']} · {display_date} · {lesson['time']}\n"
+            f"№ {lesson['id']} · {lesson_time_label(lesson, include_date=True)}\n"
             f"Ученик: {lesson['student']}\n"
             f"Предмет: {lesson['subject']}\n"
             f"Продолжительность: {lesson['duration']} мин."

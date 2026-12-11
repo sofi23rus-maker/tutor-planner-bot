@@ -53,6 +53,30 @@ class BotSQLiteTests(unittest.IsolatedAsyncioTestCase):
         await self.add()
         self.assertEqual(self.repository.list_lessons(101)[0]['id'], 2)
 
+    async def test_day_and_week_display_both_dates_for_previous_night(self):
+        self.repository.add_lesson(101, dict(student='Night', subject='Math',
+            date='2030-01-09', time='23:30', duration=90), 'night')
+        for action in ('day', 'week'):
+            self.message.answer.reset_mock()
+            if action == 'day':
+                await self.call('day_handler', '/day')
+                await self.call('schedule_date_handler', '10.01.2030')
+            else:
+                await self.call('week_handler', '/week')
+            replies = '\n'.join(x.args[0] for x in self.message.answer.call_args_list)
+            self.assertIn('09.01.2030 23:30 — 10.01.2030 01:00', replies)
+            self.assertIn('Night', replies)
+
+    async def test_midnight_end_is_not_displayed_on_next_day_or_week(self):
+        self.repository.add_lesson(101, dict(student='Ended yesterday', subject='Math',
+            date='2030-01-09', time='23:30', duration=30), 'midnight')
+        await self.call('day_handler', '/day')
+        await self.call('schedule_date_handler', '10.01.2030')
+        self.assertIn('занятий нет', self.message.answer.call_args.args[0])
+        await self.call('week_handler', '/week')
+        self.assertIn('занятий нет', self.message.answer.call_args.args[0])
+        self.assertEqual(len(self.repository.list_lessons(101)), 1)
+
     async def test_calendar_overflow_replies_and_allows_correcting_date(self):
         for handler, text in [('add_lesson_handler', '/add'), ('student_handler', 'Synthetic'),
                               ('subject_handler', 'Math'), ('date_handler', '31.12.9999'),

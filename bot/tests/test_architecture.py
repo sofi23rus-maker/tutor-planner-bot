@@ -36,7 +36,7 @@ class SchedulingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_week_includes_lower_boundary_and_excludes_upper(self):
         self.repository.list_lessons.return_value = [
-            dict(id=n, date=d) for n, d in enumerate(('2030-01-09', '2030-01-10',
+            dict(id=n, date=d, time='12:00', duration=60) for n, d in enumerate(('2030-01-09', '2030-01-10',
                                                     '2030-01-16', '2030-01-17'), 1)]
         result = await self.service.week_lessons(101, date(2030, 1, 10))
         self.assertEqual([x['id'] for x in result], [2, 3])

@@ -54,13 +54,25 @@ class LessonService:
         return overlapping
 
     async def day_lessons(self, user_id, selected_date):
-        return [row for row in await self.list_lessons(user_id)
-                if row['date'] == selected_date.isoformat()]
+        return await self._period_lessons(user_id, selected_date, 1)
 
     async def week_lessons(self, user_id, today):
-        end = today + timedelta(days=7)
-        return [row for row in await self.list_lessons(user_id)
-                if today.isoformat() <= row['date'] < end.isoformat()]
+        return await self._period_lessons(user_id, today, 7)
+
+    async def _period_lessons(self, user_id, first_date, days):
+        """Include every lesson intersecting the half-open viewing period."""
+        period_start = datetime.combine(first_date, datetime.min.time())
+        try:
+            period_end = period_start + timedelta(days=days)
+        except OverflowError:
+            period_end = datetime.max
+        result = []
+        for row in await self.list_lessons(user_id):
+            start = datetime.fromisoformat(f"{row['date']}T{row['time']}")
+            end = start + timedelta(minutes=row['duration'])
+            if start < period_end and period_start < end:
+                result.append(row)
+        return sorted(result, key=lambda row: (row['date'], row['time'], row['id']))
 
     async def free_intervals(self, user_id, selected_date, duration, start_minute, end_minute):
         intervals, _ = await self.free_time_details(

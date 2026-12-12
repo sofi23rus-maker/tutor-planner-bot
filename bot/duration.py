@@ -104,12 +104,15 @@ if __name__ == "__main__":
         ("25 часов", None),
     ]
 
+    failures = 0
     for example, expected in examples:
         result = parse_duration(example)
+        if result != expected:
+            failures += 1
         status = "OK" if result == expected else "ОШИБКА"
 
         print(
             f"{status}: {example!r} -> {result} "
             f"(ожидалось: {expected})"
         )
-        
+    raise SystemExit(1 if failures else 0)

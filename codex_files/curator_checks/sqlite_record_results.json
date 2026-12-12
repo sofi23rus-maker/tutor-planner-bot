@@ -1,0 +1,212 @@
+{
+  "recorded_at_utc": "2026-12-11T20:59:19.151687+00:00",
+  "synthetic_data_only": true,
+  "command": "python -m unittest bot.tests.test_sqlite_record_evidence -v",
+  "exit_code": 0,
+  "commit": "d20ebc1f54466eaa6036bd236c92f9dc2d0c7f07",
+  "version_note": "Commit is the base revision; hashes identify the tested working files.",
+  "source_sha256": {
+    "bot/tests/test_sqlite_record_evidence.py": "5ab3d294f6cf1b8ad4137af956cbb111dc103bd90126d59ce422bcb24f938ae3",
+    "bot/lesson_service.py": "9c7c26a2a5aefded52468c1acf9487f436f6a73aedbb0721d300788c990909b9",
+    "bot/sqlite_storage.py": "5e26bb5e796ba588f493c3220a960ca63accfdffc241a799e31b6019e258ab26",
+    "bot/privacy_storage.py": "1fc234d693292e7e811ef35965eb8a75f9b1469fa5ce867f57be91a5f5c2e017"
+  },
+  "scenarios": [
+    {
+      "synthetic_data_only": true,
+      "verification": "fresh sqlite3 connection",
+      "before": [
+        {
+          "id": 1,
+          "user_id": 101,
+          "student": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0410",
+          "subject": "\u041c\u0430\u0442\u0435\u043c\u0430\u0442\u0438\u043a\u0430",
+          "date": "2030-01-11",
+          "time": "10:00",
+          "duration": 60
+        },
+        {
+          "id": 2,
+          "user_id": 101,
+          "student": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0411",
+          "subject": "\u0410\u043d\u0433\u043b\u0438\u0439\u0441\u043a\u0438\u0439",
+          "date": "2030-01-12",
+          "time": "15:00",
+          "duration": 45
+        }
+      ],
+      "expected": [
+        {
+          "id": 1,
+          "user_id": 101,
+          "student": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0410 (\u0438\u0437\u043c\u0435\u043d\u0451\u043d)",
+          "subject": "\u0424\u0438\u0437\u0438\u043a\u0430",
+          "date": "2030-01-13",
+          "time": "12:00",
+          "duration": 90
+        },
+        {
+          "id": 2,
+          "user_id": 101,
+          "student": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0411",
+          "subject": "\u0410\u043d\u0433\u043b\u0438\u0439\u0441\u043a\u0438\u0439",
+          "date": "2030-01-12",
+          "time": "15:00",
+          "duration": 45
+        }
+      ],
+      "actual": [
+        {
+          "id": 1,
+          "user_id": 101,
+          "student": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0410 (\u0438\u0437\u043c\u0435\u043d\u0451\u043d)",
+          "subject": "\u0424\u0438\u0437\u0438\u043a\u0430",
+          "date": "2030-01-13",
+          "time": "12:00",
+          "duration": 90
+        },
+        {
+          "id": 2,
+          "user_id": 101,
+          "student": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0411",
+          "subject": "\u0410\u043d\u0433\u043b\u0438\u0439\u0441\u043a\u0438\u0439",
+          "date": "2030-01-12",
+          "time": "15:00",
+          "duration": 45
+        }
+      ],
+      "comparisons": [
+        {
+          "lesson_id": 1,
+          "field": "id",
+          "before": 1,
+          "expected": 1,
+          "actual": 1,
+          "changed": false,
+          "matches": true
+        },
+        {
+          "lesson_id": 1,
+          "field": "user_id",
+          "before": 101,
+          "expected": 101,
+          "actual": 101,
+          "changed": false,
+          "matches": true
+        },
+        {
+          "lesson_id": 1,
+          "field": "student",
+          "before": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0410",
+          "expected": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0410 (\u0438\u0437\u043c\u0435\u043d\u0451\u043d)",
+          "actual": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0410 (\u0438\u0437\u043c\u0435\u043d\u0451\u043d)",
+          "changed": true,
+          "matches": true
+        },
+        {
+          "lesson_id": 1,
+          "field": "subject",
+          "before": "\u041c\u0430\u0442\u0435\u043c\u0430\u0442\u0438\u043a\u0430",
+          "expected": "\u0424\u0438\u0437\u0438\u043a\u0430",
+          "actual": "\u0424\u0438\u0437\u0438\u043a\u0430",
+          "changed": true,
+          "matches": true
+        },
+        {
+          "lesson_id": 1,
+          "field": "date",
+          "before": "2030-01-11",
+          "expected": "2030-01-13",
+          "actual": "2030-01-13",
+          "changed": true,
+          "matches": true
+        },
+        {
+          "lesson_id": 1,
+          "field": "time",
+          "before": "10:00",
+          "expected": "12:00",
+          "actual": "12:00",
+          "changed": true,
+          "matches": true
+        },
+        {
+          "lesson_id": 1,
+          "field": "duration",
+          "before": 60,
+          "expected": 90,
+          "actual": 90,
+          "changed": true,
+          "matches": true
+        },
+        {
+          "lesson_id": 2,
+          "field": "id",
+          "before": 2,
+          "expected": 2,
+          "actual": 2,
+          "changed": false,
+          "matches": true
+        },
+        {
+          "lesson_id": 2,
+          "field": "user_id",
+          "before": 101,
+          "expected": 101,
+          "actual": 101,
+          "changed": false,
+          "matches": true
+        },
+        {
+          "lesson_id": 2,
+          "field": "student",
+          "before": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0411",
+          "expected": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0411",
+          "actual": "\u0422\u0435\u0441\u0442\u043e\u0432\u044b\u0439 \u0443\u0447\u0435\u043d\u0438\u043a \u0411",
+          "changed": false,
+          "matches": true
+        },
+        {
+          "lesson_id": 2,
+          "field": "subject",
+          "before": "\u0410\u043d\u0433\u043b\u0438\u0439\u0441\u043a\u0438\u0439",
+          "expected": "\u0410\u043d\u0433\u043b\u0438\u0439\u0441\u043a\u0438\u0439",
+          "actual": "\u0410\u043d\u0433\u043b\u0438\u0439\u0441\u043a\u0438\u0439",
+          "changed": false,
+          "matches": true
+        },
+        {
+          "lesson_id": 2,
+          "field": "date",
+          "before": "2030-01-12",
+          "expected": "2030-01-12",
+          "actual": "2030-01-12",
+          "changed": false,
+          "matches": true
+        },
+        {
+          "lesson_id": 2,
+          "field": "time",
+          "before": "15:00",
+          "expected": "15:00",
+          "actual": "15:00",
+          "changed": false,
+          "matches": true
+        },
+        {
+          "lesson_id": 2,
+          "field": "duration",
+          "before": 45,
+          "expected": 45,
+          "actual": 45,
+          "changed": false,
+          "matches": true
+        }
+      ],
+      "integrity_check": "ok",
+      "result": "PASS"
+    }
+  ],
+  "stdout": "{\"synthetic_data_only\": true, \"verification\": \"fresh sqlite3 connection\", \"before\": [{\"id\": 1, \"user_id\": 101, \"student\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0410\", \"subject\": \"\\u041c\\u0430\\u0442\\u0435\\u043c\\u0430\\u0442\\u0438\\u043a\\u0430\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60}, {\"id\": 2, \"user_id\": 101, \"student\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0411\", \"subject\": \"\\u0410\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u0438\\u0439\", \"date\": \"2030-01-12\", \"time\": \"15:00\", \"duration\": 45}], \"expected\": [{\"id\": 1, \"user_id\": 101, \"student\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0410 (\\u0438\\u0437\\u043c\\u0435\\u043d\\u0451\\u043d)\", \"subject\": \"\\u0424\\u0438\\u0437\\u0438\\u043a\\u0430\", \"date\": \"2030-01-13\", \"time\": \"12:00\", \"duration\": 90}, {\"id\": 2, \"user_id\": 101, \"student\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0411\", \"subject\": \"\\u0410\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u0438\\u0439\", \"date\": \"2030-01-12\", \"time\": \"15:00\", \"duration\": 45}], \"actual\": [{\"id\": 1, \"user_id\": 101, \"student\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0410 (\\u0438\\u0437\\u043c\\u0435\\u043d\\u0451\\u043d)\", \"subject\": \"\\u0424\\u0438\\u0437\\u0438\\u043a\\u0430\", \"date\": \"2030-01-13\", \"time\": \"12:00\", \"duration\": 90}, {\"id\": 2, \"user_id\": 101, \"student\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0411\", \"subject\": \"\\u0410\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u0438\\u0439\", \"date\": \"2030-01-12\", \"time\": \"15:00\", \"duration\": 45}], \"comparisons\": [{\"lesson_id\": 1, \"field\": \"id\", \"before\": 1, \"expected\": 1, \"actual\": 1, \"changed\": false, \"matches\": true}, {\"lesson_id\": 1, \"field\": \"user_id\", \"before\": 101, \"expected\": 101, \"actual\": 101, \"changed\": false, \"matches\": true}, {\"lesson_id\": 1, \"field\": \"student\", \"before\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0410\", \"expected\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0410 (\\u0438\\u0437\\u043c\\u0435\\u043d\\u0451\\u043d)\", \"actual\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0410 (\\u0438\\u0437\\u043c\\u0435\\u043d\\u0451\\u043d)\", \"changed\": true, \"matches\": true}, {\"lesson_id\": 1, \"field\": \"subject\", \"before\": \"\\u041c\\u0430\\u0442\\u0435\\u043c\\u0430\\u0442\\u0438\\u043a\\u0430\", \"expected\": \"\\u0424\\u0438\\u0437\\u0438\\u043a\\u0430\", \"actual\": \"\\u0424\\u0438\\u0437\\u0438\\u043a\\u0430\", \"changed\": true, \"matches\": true}, {\"lesson_id\": 1, \"field\": \"date\", \"before\": \"2030-01-11\", \"expected\": \"2030-01-13\", \"actual\": \"2030-01-13\", \"changed\": true, \"matches\": true}, {\"lesson_id\": 1, \"field\": \"time\", \"before\": \"10:00\", \"expected\": \"12:00\", \"actual\": \"12:00\", \"changed\": true, \"matches\": true}, {\"lesson_id\": 1, \"field\": \"duration\", \"before\": 60, \"expected\": 90, \"actual\": 90, \"changed\": true, \"matches\": true}, {\"lesson_id\": 2, \"field\": \"id\", \"before\": 2, \"expected\": 2, \"actual\": 2, \"changed\": false, \"matches\": true}, {\"lesson_id\": 2, \"field\": \"user_id\", \"before\": 101, \"expected\": 101, \"actual\": 101, \"changed\": false, \"matches\": true}, {\"lesson_id\": 2, \"field\": \"student\", \"before\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0411\", \"expected\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0411\", \"actual\": \"\\u0422\\u0435\\u0441\\u0442\\u043e\\u0432\\u044b\\u0439 \\u0443\\u0447\\u0435\\u043d\\u0438\\u043a \\u0411\", \"changed\": false, \"matches\": true}, {\"lesson_id\": 2, \"field\": \"subject\", \"before\": \"\\u0410\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u0438\\u0439\", \"expected\": \"\\u0410\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u0438\\u0439\", \"actual\": \"\\u0410\\u043d\\u0433\\u043b\\u0438\\u0439\\u0441\\u043a\\u0438\\u0439\", \"changed\": false, \"matches\": true}, {\"lesson_id\": 2, \"field\": \"date\", \"before\": \"2030-01-12\", \"expected\": \"2030-01-12\", \"actual\": \"2030-01-12\", \"changed\": false, \"matches\": true}, {\"lesson_id\": 2, \"field\": \"time\", \"before\": \"15:00\", \"expected\": \"15:00\", \"actual\": \"15:00\", \"changed\": false, \"matches\": true}, {\"lesson_id\": 2, \"field\": \"duration\", \"before\": 45, \"expected\": 45, \"actual\": 45, \"changed\": false, \"matches\": true}], \"integrity_check\": \"ok\", \"result\": \"PASS\"}\n",
+  "stderr": "test_two_records_match_independent_expectations_after_reopen (bot.tests.test_sqlite_record_evidence.SQLiteRecordEvidenceTests.test_two_records_match_independent_expectations_after_reopen) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.337s\n\nOK\n"
+}

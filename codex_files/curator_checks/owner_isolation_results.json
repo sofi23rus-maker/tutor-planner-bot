@@ -1,0 +1,119 @@
+{
+  "recorded_at_utc": "2026-12-11T20:57:09.639853+00:00",
+  "synthetic_data_only": true,
+  "command": "python -m unittest bot.tests.test_owner_isolation_evidence -v",
+  "exit_code": 0,
+  "commit": "d20ebc1f54466eaa6036bd236c92f9dc2d0c7f07",
+  "source_sha256": {
+    "bot/tests/test_owner_isolation_evidence.py": "fb799f877087ee86514fbecb691dbb3fca8da9b02dfd1eb8ed8201668efcd899",
+    "bot/lesson_service.py": "9c7c26a2a5aefded52468c1acf9487f436f6a73aedbb0721d300788c990909b9",
+    "bot/sqlite_storage.py": "5e26bb5e796ba588f493c3220a960ca63accfdffc241a799e31b6019e258ab26",
+    "bot/privacy_storage.py": "1fc234d693292e7e811ef35965eb8a75f9b1469fa5ce867f57be91a5f5c2e017",
+    "bot/bot_handlers.py": "162f2b1f74b67b45cb7983c7a4524abf59a2b6385a8d54944d83cba0e3bed1c9",
+    "bot/move_handlers.py": "8e3918703bc4d19f5382e9d9617542f9ef7af974d2babde003ab9cbd37cc68aa"
+  },
+  "scenarios": [
+    {
+      "after": {
+        "101": null,
+        "202": {
+          "date": "2030-01-12",
+          "duration": 60,
+          "id": 1,
+          "student": "Synthetic B",
+          "subject": "Math",
+          "time": "15:00",
+          "user_id": 202
+        }
+      },
+      "before": {
+        "101": {
+          "date": "2030-01-11",
+          "duration": 60,
+          "id": 1,
+          "student": "Synthetic A",
+          "subject": "Math",
+          "time": "10:00",
+          "user_id": 101
+        },
+        "202": {
+          "date": "2030-01-12",
+          "duration": 60,
+          "id": 1,
+          "student": "Synthetic B",
+          "subject": "Math",
+          "time": "15:00",
+          "user_id": 202
+        }
+      },
+      "compared_fields": [
+        "id",
+        "user_id",
+        "student",
+        "subject",
+        "date",
+        "time",
+        "duration"
+      ],
+      "result": "PASS",
+      "scenario": "cancel_owner_101_lesson_1",
+      "synthetic_data_only": true
+    },
+    {
+      "after": {
+        "101": {
+          "date": "2030-01-13",
+          "duration": 60,
+          "id": 1,
+          "student": "Synthetic A",
+          "subject": "Math",
+          "time": "12:00",
+          "user_id": 101
+        },
+        "202": {
+          "date": "2030-01-12",
+          "duration": 60,
+          "id": 1,
+          "student": "Synthetic B",
+          "subject": "Math",
+          "time": "15:00",
+          "user_id": 202
+        }
+      },
+      "before": {
+        "101": {
+          "date": "2030-01-11",
+          "duration": 60,
+          "id": 1,
+          "student": "Synthetic A",
+          "subject": "Math",
+          "time": "10:00",
+          "user_id": 101
+        },
+        "202": {
+          "date": "2030-01-12",
+          "duration": 60,
+          "id": 1,
+          "student": "Synthetic B",
+          "subject": "Math",
+          "time": "15:00",
+          "user_id": 202
+        }
+      },
+      "compared_fields": [
+        "id",
+        "user_id",
+        "student",
+        "subject",
+        "date",
+        "time",
+        "duration"
+      ],
+      "result": "PASS",
+      "scenario": "move_owner_101_lesson_1",
+      "synthetic_data_only": true
+    }
+  ],
+  "stdout": "{\"after\": {\"101\": null, \"202\": {\"date\": \"2030-01-12\", \"duration\": 60, \"id\": 1, \"student\": \"Synthetic B\", \"subject\": \"Math\", \"time\": \"15:00\", \"user_id\": 202}}, \"before\": {\"101\": {\"date\": \"2030-01-11\", \"duration\": 60, \"id\": 1, \"student\": \"Synthetic A\", \"subject\": \"Math\", \"time\": \"10:00\", \"user_id\": 101}, \"202\": {\"date\": \"2030-01-12\", \"duration\": 60, \"id\": 1, \"student\": \"Synthetic B\", \"subject\": \"Math\", \"time\": \"15:00\", \"user_id\": 202}}, \"compared_fields\": [\"id\", \"user_id\", \"student\", \"subject\", \"date\", \"time\", \"duration\"], \"result\": \"PASS\", \"scenario\": \"cancel_owner_101_lesson_1\", \"synthetic_data_only\": true}\n{\"after\": {\"101\": {\"date\": \"2030-01-13\", \"duration\": 60, \"id\": 1, \"student\": \"Synthetic A\", \"subject\": \"Math\", \"time\": \"12:00\", \"user_id\": 101}, \"202\": {\"date\": \"2030-01-12\", \"duration\": 60, \"id\": 1, \"student\": \"Synthetic B\", \"subject\": \"Math\", \"time\": \"15:00\", \"user_id\": 202}}, \"before\": {\"101\": {\"date\": \"2030-01-11\", \"duration\": 60, \"id\": 1, \"student\": \"Synthetic A\", \"subject\": \"Math\", \"time\": \"10:00\", \"user_id\": 101}, \"202\": {\"date\": \"2030-01-12\", \"duration\": 60, \"id\": 1, \"student\": \"Synthetic B\", \"subject\": \"Math\", \"time\": \"15:00\", \"user_id\": 202}}, \"compared_fields\": [\"id\", \"user_id\", \"student\", \"subject\", \"date\", \"time\", \"duration\"], \"result\": \"PASS\", \"scenario\": \"move_owner_101_lesson_1\", \"synthetic_data_only\": true}\n",
+  "stderr": "test_cancel_number_one_preserves_other_owner_after_reopen (bot.tests.test_owner_isolation_evidence.OwnerIsolationEvidenceTests.test_cancel_number_one_preserves_other_owner_after_reopen) ... Executing <Task finished name='Task-1' coro=<OwnerIsolationEvidenceTests.asyncSetUp() done, defined at C:\\Users\\Sofia\\Documents\\tutor=planer--bot\\bot\\tests\\test_owner_isolation_evidence.py:19> result=None created at C:\\Users\\Sofia\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\asyncio\\runners.py:100> took 0.344 seconds\nok\ntest_move_number_one_preserves_other_owner_after_reopen (bot.tests.test_owner_isolation_evidence.OwnerIsolationEvidenceTests.test_move_number_one_preserves_other_owner_after_reopen) ... Executing <Task finished name='Task-9' coro=<OwnerIsolationEvidenceTests.asyncSetUp() done, defined at C:\\Users\\Sofia\\Documents\\tutor=planer--bot\\bot\\tests\\test_owner_isolation_evidence.py:19> result=None created at C:\\Users\\Sofia\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\asyncio\\runners.py:100> took 0.344 seconds\nok\n\n----------------------------------------------------------------------\nRan 2 tests in 1.168s\n\nOK\n"
+}

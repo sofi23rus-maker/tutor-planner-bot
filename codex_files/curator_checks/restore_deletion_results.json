@@ -1,0 +1,149 @@
+{
+  "recorded_at_utc": "2026-12-11T21:03:55.396431+00:00",
+  "synthetic_data_only": true,
+  "command": "python -m unittest bot.tests.test_restore_deletion_evidence -v",
+  "exit_code": 0,
+  "commit": "d20ebc1f54466eaa6036bd236c92f9dc2d0c7f07",
+  "version_note": "Commit is the base revision; hashes identify the tested working files.",
+  "source_sha256": {
+    "bot/tests/test_restore_deletion_evidence.py": "35c8e87604a2a61de0e5a39a83adca85e5cd5497c7a65f76a56124a7956003e2",
+    "bot/lesson_service.py": "9c7c26a2a5aefded52468c1acf9487f436f6a73aedbb0721d300788c990909b9",
+    "bot/sqlite_storage.py": "5e26bb5e796ba588f493c3220a960ca63accfdffc241a799e31b6019e258ab26",
+    "bot/privacy_storage.py": "1fc234d693292e7e811ef35965eb8a75f9b1469fa5ce867f57be91a5f5c2e017",
+    "bot/deletion_ledger.py": "4644a1fd52fece05815af1c2faa0b4dd34ec6254d90249a89265ef76591d0421"
+  },
+  "scenarios": [
+    {
+      "scenario": "ordinary_cancel",
+      "synthetic_data_only": true,
+      "snapshot_created_before_deletion": true,
+      "current_ledger_preserved": true,
+      "before": {
+        "101": [
+          {
+            "student": "Synthetic A",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60,
+            "id": 1,
+            "user_id": 101
+          }
+        ],
+        "202": [
+          {
+            "student": "Synthetic B",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60,
+            "id": 1,
+            "user_id": 202
+          }
+        ]
+      },
+      "after_delete": {
+        "101": [],
+        "202": [
+          {
+            "id": 1,
+            "user_id": 202,
+            "student": "Synthetic B",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60
+          }
+        ]
+      },
+      "after_restore": {
+        "101": [
+          {
+            "id": 1,
+            "user_id": 101,
+            "student": "Synthetic A",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60
+          }
+        ],
+        "202": [
+          {
+            "id": 1,
+            "user_id": 202,
+            "student": "Synthetic B",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60
+          }
+        ]
+      },
+      "ledger_event_count": 0,
+      "result": "PASS"
+    },
+    {
+      "scenario": "confirmed_settings_deletion",
+      "synthetic_data_only": true,
+      "snapshot_created_before_deletion": true,
+      "current_ledger_preserved": true,
+      "before": {
+        "101": [
+          {
+            "student": "Synthetic A",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60,
+            "id": 1,
+            "user_id": 101
+          }
+        ],
+        "202": [
+          {
+            "student": "Synthetic B",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60,
+            "id": 1,
+            "user_id": 202
+          }
+        ]
+      },
+      "after_delete": {
+        "101": [],
+        "202": [
+          {
+            "id": 1,
+            "user_id": 202,
+            "student": "Synthetic B",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60
+          }
+        ]
+      },
+      "after_restore": {
+        "101": [],
+        "202": [
+          {
+            "id": 1,
+            "user_id": 202,
+            "student": "Synthetic B",
+            "subject": "Math",
+            "date": "2030-01-11",
+            "time": "10:00",
+            "duration": 60
+          }
+        ]
+      },
+      "ledger_event_count": 1,
+      "result": "PASS"
+    }
+  ],
+  "stdout": "{\"scenario\": \"ordinary_cancel\", \"synthetic_data_only\": true, \"snapshot_created_before_deletion\": true, \"current_ledger_preserved\": true, \"before\": {\"101\": [{\"student\": \"Synthetic A\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60, \"id\": 1, \"user_id\": 101}], \"202\": [{\"student\": \"Synthetic B\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60, \"id\": 1, \"user_id\": 202}]}, \"after_delete\": {\"101\": [], \"202\": [{\"id\": 1, \"user_id\": 202, \"student\": \"Synthetic B\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60}]}, \"after_restore\": {\"101\": [{\"id\": 1, \"user_id\": 101, \"student\": \"Synthetic A\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60}], \"202\": [{\"id\": 1, \"user_id\": 202, \"student\": \"Synthetic B\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60}]}, \"ledger_event_count\": 0, \"result\": \"PASS\"}\n{\"scenario\": \"confirmed_settings_deletion\", \"synthetic_data_only\": true, \"snapshot_created_before_deletion\": true, \"current_ledger_preserved\": true, \"before\": {\"101\": [{\"student\": \"Synthetic A\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60, \"id\": 1, \"user_id\": 101}], \"202\": [{\"student\": \"Synthetic B\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60, \"id\": 1, \"user_id\": 202}]}, \"after_delete\": {\"101\": [], \"202\": [{\"id\": 1, \"user_id\": 202, \"student\": \"Synthetic B\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60}]}, \"after_restore\": {\"101\": [], \"202\": [{\"id\": 1, \"user_id\": 202, \"student\": \"Synthetic B\", \"subject\": \"Math\", \"date\": \"2030-01-11\", \"time\": \"10:00\", \"duration\": 60}]}, \"ledger_event_count\": 1, \"result\": \"PASS\"}\n",
+  "stderr": "test_cancelled_lesson_returns_from_snapshot_without_ledger_event (bot.tests.test_restore_deletion_evidence.RestoreDeletionEvidenceTests.test_cancelled_lesson_returns_from_snapshot_without_ledger_event) ... Executing <Task pending name='Task-1' coro=<RestoreDeletionEvidenceTests.asyncSetUp() running at C:\\Users\\Sofia\\Documents\\tutor=planer--bot\\bot\\tests\\test_restore_deletion_evidence.py:29> wait_for=<Future pending cb=[_chain_future.<locals>._call_check_cancel() at C:\\Users\\Sofia\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\asyncio\\futures.py:391, Task.task_wakeup()] created at C:\\Users\\Sofia\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\asyncio\\base_events.py:449> cb=[_run_until_complete_cb() at C:\\Users\\Sofia\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\asyncio\\base_events.py:182] created at C:\\Users\\Sofia\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\asyncio\\runners.py:100> took 0.109 seconds\nok\ntest_settings_deletion_is_replayed_after_restoring_old_snapshot (bot.tests.test_restore_deletion_evidence.RestoreDeletionEvidenceTests.test_settings_deletion_is_replayed_after_restoring_old_snapshot) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 0.665s\n\nOK\n"
+}

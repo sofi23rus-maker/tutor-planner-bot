@@ -1,0 +1,30 @@
+{
+  "original_run": "codex_files\\performance\\final-20261211-210537-949342-UTC",
+  "completed": true,
+  "rows_verified": 52,
+  "samples_verified": 1144,
+  "measured_core_files_match_commit": true,
+  "mismatched_core_files": [],
+  "line_endings_only_files": [
+    "lesson_service.py",
+    "sqlite_storage.py",
+    "privacy_storage.py",
+    "validators.py"
+  ],
+  "files_sha256": {
+    "median_p95_example.txt": "79acff04924b9ec8d7884bb9268c2838ccb91a75dc995c0ed33dad69f67e7743",
+    "results.csv": "3599bef0d8f41e8f7c5d47564ad57b956ed8134c91103aed80d95dd8648cfb0a",
+    "results.json": "1639de16adc1b145e4c5f50a04db492209d2df30f343f0cac0b51f9a5c4f4e47",
+    "samples.csv": "2708963e09fab4c8798a12a661c3f4df850a9fce976840b5acaa02b7c7ade9e3",
+    "table8.txt": "6d0ed4ce3998658af19e82bf27786746690d5e4d0afae6519340f3e6a23b4dad",
+    "source\\bot\\benchmark.py": "a801da5038d78c5b078f8f0e3179eb0b6a27a532ac40928c83a4e4ed8cc426d3",
+    "source\\bot\\benchmark_final.py": "695b2136e119998ba2cb28675138149613190e0cce14814a590e807d6314101e",
+    "source\\bot\\deletion_ledger.py": "4644a1fd52fece05815af1c2faa0b4dd34ec6254d90249a89265ef76591d0421",
+    "source\\bot\\free_intervals.py": "e8539b78bb22b677f08e7cde24c1d2e6cfa004e4f54d9d8c958f0b676921d64a",
+    "source\\bot\\lesson_service.py": "9c7c26a2a5aefded52468c1acf9487f436f6a73aedbb0721d300788c990909b9",
+    "source\\bot\\privacy_storage.py": "1fc234d693292e7e811ef35965eb8a75f9b1469fa5ce867f57be91a5f5c2e017",
+    "source\\bot\\sqlite_storage.py": "5e26bb5e796ba588f493c3220a960ca63accfdffc241a799e31b6019e258ab26",
+    "source\\bot\\validators.py": "cc1c0a65a8884e4978985d01d5583b8e8ddfb244bae492a415353d82dc70d071",
+    "source\\bot\\__init__.py": "45d6f819a32851c8691f3964fbd61386c97e630731714004f4eaa0f901a6abe2"
+  }
+}

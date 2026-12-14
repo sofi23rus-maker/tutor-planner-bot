@@ -4,7 +4,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DATABASE = PROJECT_ROOT / 'codex_files' / 'data' / 'lessons.sqlite3'
+DATABASE = PROJECT_ROOT / 'project_materials' / 'data' / 'lessons.sqlite3'
 BACKUPS = DATABASE.parent / 'backups'
 DELETION_LOG = DATABASE.parent / 'deletions.sqlite3'
 

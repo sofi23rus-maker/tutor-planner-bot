@@ -192,7 +192,7 @@ async def benchmark(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=Path(__file__).resolve().parents[1] / 'codex_files' / 'performance')
+    parser.add_argument('--output', type=Path, default=Path(__file__).resolve().parents[1] / 'project_materials' / 'performance')
     parser.add_argument('--sizes', type=int, nargs='+', default=[10, 100, 1000, 10000])
     parser.add_argument('--repeats', type=int, default=21)
     parser.add_argument('--warmups', type=int, default=3)

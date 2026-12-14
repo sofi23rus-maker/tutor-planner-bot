@@ -6,5 +6,5 @@ lessons.json
 *.sqlite3-journal
 *.sqlite3-wal
 *.sqlite3-shm
-codex_files/data/
-codex_files/access_audit/
+project_materials/data/
+project_materials/access_audit/

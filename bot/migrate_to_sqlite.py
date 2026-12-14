@@ -13,7 +13,7 @@ from bot.sqlite_storage import LessonStorage, StorageError
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DATABASE = ROOT / 'codex_files' / 'data' / 'lessons.sqlite3'
+DATABASE = ROOT / 'project_materials' / 'data' / 'lessons.sqlite3'
 
 
 def check_records(records):

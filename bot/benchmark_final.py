@@ -48,7 +48,7 @@ async def extended_size(folder,count,repeats,warmups,batches):
 
 async def main():
     stamp=datetime.now(timezone.utc)
-    destination=ROOT/'codex_files'/'performance'/stamp.strftime('final-%Y%m%d-%H%M%S-%f-UTC')
+    destination=ROOT/'project_materials'/'performance'/stamp.strftime('final-%Y%m%d-%H%M%S-%f-UTC')
     destination.mkdir(parents=True,exist_ok=False)
     env=base.metadata(ROOT)
     env['measurement_script_sha256']=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
